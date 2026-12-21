@@ -14,8 +14,8 @@ const ROBOTS = 3;
 const verbose = !!process.env.VERBOSE;
 const log = verbose ? (...a) => console.log(...a) : () => {};
 
-const host = await TegHost.create({ createTegServer, createTegRobot }, { seed: 1234, robotTickMs: 20, log });
-const client = await TegClient.create(createTegClient, { log });
+const host = await TegHost.create({ createTegServer, createTegRobot }, { seed: 1234, robotTickMs: 20, log, lang: 'es' });
+const client = await TegClient.create(createTegClient, { log, lang: 'es' });
 
 // In-page pipe between the client and the host.
 const link = host.connect({

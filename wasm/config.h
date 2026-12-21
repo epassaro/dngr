@@ -10,3 +10,7 @@
 #define LOCALEDIR "/usr/share/locale"
 
 #define HAVE_UNISTD_H 1
+
+/* translations: gettext() comes from i18n.cpp, tables from teg/po */
+#define ENABLE_NLS 1
+#define HAVE_LOCALE_H 1

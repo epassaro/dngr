@@ -245,6 +245,7 @@ namespace callbacks
 TEG_STATUS gui_init(ClientState& state, int argc, char **argv)
 {
 	g_state = &state;
+	state.game.msg_show = M_ALL;
 	return TEG_STATUS_SUCCESS;
 }
 
@@ -585,6 +586,14 @@ EMSCRIPTEN_KEEPALIVE void teg_client_surrender()
 EMSCRIPTEN_KEEPALIVE void teg_client_request_mission()
 {
 	out_missions(*g_state);
+}
+
+/// Ask the server for the player list (names, totals, human or robot).
+EMSCRIPTEN_KEEPALIVE void teg_client_request_status()
+{
+	if(g_state->connection) {
+		out_status(*g_state);
+	}
 }
 
 EMSCRIPTEN_KEEPALIVE void teg_client_request_scores()

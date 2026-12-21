@@ -1,0 +1,493 @@
+// Tenés Empanadas Graciela in the browser: home screen, P2P room and game UI.
+
+import { TegClient, STATUS } from './engine/client.js';
+import { TegHost } from './engine/host.js';
+import { hostRoom, joinGame, newRoomId } from './net/room.js';
+import { BoardView, loadTheme, PLAYER_COLORS } from './ui/map.js';
+
+const $ = (sel) => document.querySelector(sel);
+// Built modules and artwork live in public/, next to index.html.
+const wasm = (name) => import(/* @vite-ignore */ new URL(`wasm/${name}.js`, document.baseURI).href).then((m) => m.default);
+const asset = (path) => new URL(`assets/${path}`, document.baseURI).href.replace(/\/$/, '');
+
+// Messages from the game engine come from TEG's own translations (teg/po).
+const LANG = 'es';
+
+// ---------------------------------------------------------------- routing --
+
+const params = new URLSearchParams(location.hash.slice(1));
+const roomId = params.get('sala');
+const isHost = roomId && sessionStorage.getItem(`teg-host:${roomId}`) === '1';
+
+$('#name').value = localStorage.getItem('teg-name') ?? '';
+if (roomId && !isHost) {
+  $('#home-create').hidden = true;
+  $('#home-join').hidden = false;
+}
+
+function homeError(message) {
+  $('#home-error').textContent = message;
+  $('#home-error').hidden = false;
+  for (const b of document.querySelectorAll('#home button')) b.disabled = false;
+}
+
+function playerName() {
+  const name = $('#name').value.trim().replace(/[,;=:/\\"]/g, '');
+  if (!name) {
+    homeError('Elegí un nombre.');
+    return null;
+  }
+  localStorage.setItem('teg-name', name);
+  return name;
+}
+
+$('#create').onclick = async () => {
+  const name = playerName();
+  if (!name) return;
+  $('#create').disabled = true;
+  const id = roomId ?? newRoomId();
+  sessionStorage.setItem(`teg-host:${id}`, '1');
+  history.replaceState(null, '', `#sala=${id}`);
+  try {
+    await startAsHost(id, name);
+  } catch (e) {
+    console.error(e);
+    homeError(`No se pudo crear la partida: ${e.message}`);
+  }
+};
+
+$('#join').onclick = async () => {
+  const name = playerName();
+  if (!name) return;
+  $('#join').disabled = true;
+  $('#home-error').hidden = true;
+  $('#join').textContent = 'Buscando al anfitrión…';
+  try {
+    await startAsGuest(roomId, name, $('#observer').checked);
+  } catch (e) {
+    console.error(e);
+    $('#join').textContent = 'Unirme a la partida';
+    homeError(e.message);
+  }
+};
+
+// The host refreshing its page would end the game: keep it in the room.
+if (isHost) $('#create').textContent = 'Volver a crear la partida';
+
+// ------------------------------------------------------------- networking --
+
+async function startAsHost(id, name) {
+  const [createTegServer, createTegRobot, createTegClient] = await Promise.all(
+    ['teg-server', 'teg-robot', 'teg-client'].map(wasm),
+  );
+  const host = await TegHost.create({ createTegServer, createTegRobot }, { log: console.debug, lang: LANG });
+  const client = await TegClient.create(createTegClient, { log: console.debug, lang: LANG });
+
+  const net = hostRoom(id, {
+    onPeer: (peerId, send) => host.connect({ send, close: () => net.drop(peerId) }),
+  });
+
+  // The host's own player talks to the server through an in-page pipe.
+  const link = host.connect({ send: (t) => client.receive(t), close: () => client.hangup() });
+  await showGame(client, { host: true });
+  client.connect({ send: (t) => link.receive(t) }, name);
+
+  addEventListener('beforeunload', (e) => e.preventDefault());
+  const share = $('#share');
+  share.hidden = false;
+  share.onclick = async () => {
+    const url = `${location.origin}${location.pathname}#sala=${id}`;
+    await navigator.clipboard.writeText(url);
+    share.textContent = '¡Link copiado!';
+    setTimeout(() => { share.textContent = 'Copiar link de invitación'; }, 2000);
+  };
+  log(`Partida creada. Compartí el link para que se unan (botón arriba a la derecha).`, 'system');
+}
+
+async function startAsGuest(id, name, observer) {
+  const createTegClient = await wasm('teg-client');
+  const client = await TegClient.create(createTegClient, { log: console.debug, lang: LANG });
+  const link = await joinGame(id);
+  link.onReceive((t) => client.receive(t));
+  link.onHostLost(() => {
+    log('El anfitrión cerró la partida.', 'error');
+    client.hangup();
+  });
+  await showGame(client, { host: false });
+  client.connect({ send: (t) => link.send(t) }, name, { observer });
+}
+
+// ------------------------------------------------------------------- game --
+
+let client;
+let board;
+let snap;
+let colorChoices = null;
+let selectedCards = new Set();
+let lastDice = '';
+
+const PHASES = {
+  [STATUS.DISCONNECTED]: 'Desconectado',
+  [STATUS.CONNECTED]: 'Elegí un color',
+  [STATUS.ENABLED]: 'Esperando que empiece la partida',
+  [STATUS.START]: 'Empezando…',
+  [STATUS.PLACE1]: 'Colocá tus ejércitos iniciales',
+  [STATUS.POSTPLACE1]: 'Esperando a los demás',
+  [STATUS.PLACE2]: 'Colocá tus ejércitos iniciales',
+  [STATUS.POSTPLACE2]: 'Esperando a los demás',
+  [STATUS.IDLE]: 'Esperando tu turno',
+  [STATUS.PLACE_CONTINENTS]: 'Colocá tus ejércitos',
+  [STATUS.EXCHANGE]: 'Canje de tarjetas',
+  [STATUS.POSTPLACE_CONTINENTS]: 'Esperando a los demás',
+  [STATUS.TURN_START]: 'Tu turno',
+  [STATUS.ATTACK]: 'Tu turno: atacá',
+  [STATUS.MOVE]: 'Mové ejércitos al país conquistado',
+  [STATUS.REGROUP]: 'Reagrupá tus ejércitos',
+  [STATUS.CARD]: 'Ya pediste tarjeta',
+  [STATUS.TURN_END]: 'Fin del turno',
+  [STATUS.GAMEOVER]: 'Partida terminada',
+};
+
+const placing = (s) => [STATUS.PLACE1, STATUS.PLACE2, STATUS.PLACE_CONTINENTS].includes(s);
+const attacking = (s) => [STATUS.ATTACK, STATUS.TURN_START, STATUS.MOVE].includes(s);
+
+async function showGame(c, { host }) {
+  client = c;
+  $('#home').hidden = true;
+  $('#game').hidden = false;
+
+  board = new BoardView($('#map'));
+  const theme = localStorage.getItem('teg-theme') ?? 'TEG';
+  $('#theme').value = theme;
+  await setTheme(theme);
+  $('#theme').onchange = () => setTheme($('#theme').value);
+
+  board.addEventListener('country', (e) => client.clickCountry(e.country, e.primary));
+  board.addEventListener('enter', (e) => client.hoverCountry(e.country, true));
+  board.addEventListener('leave', (e) => client.hoverCountry(e.country, false));
+
+  client.addEventListener('gui', onGui);
+  wireButtons();
+  scheduleRender();
+}
+
+async function setTheme(name) {
+  localStorage.setItem('teg-theme', name);
+  board.themeAssets = await loadTheme(asset(`themes/${name}`));
+  await board.setTheme(board.themeAssets);
+  scheduleRender();
+}
+
+const countryName = (id) => board?.countryName(id) ?? `#${id}`;
+const playerByNum = (n) => snap?.players.find((p) => p.numjug === n);
+const nameOf = (n) => playerByNum(n)?.name ?? `jugador ${n}`;
+
+// Events after which the player list (totals, robots) may be stale.
+const STATUS_EVENTS = new Set(['enabled', 'start', 'turn', 'lost', 'surrender', 'winner', 'card', 'exchange', 'placeArmies']);
+let statusTimer = null;
+function refreshStatusSoon() {
+  if (statusTimer) return;
+  statusTimer = setTimeout(() => {
+    statusTimer = null;
+    client.requestStatus();
+  }, 400);
+}
+
+function onGui(e) {
+  const a = e.args;
+  if (STATUS_EVENTS.has(e.name)) refreshStatusSoon();
+  switch (e.name) {
+    case 'text':
+      log(a.text);
+      break;
+    case 'chat':
+      log(a.text, 'chat', a.name, playerByNum(a.numjug)?.color);
+      break;
+    case 'connected':
+      colorChoices = a.freeColors;
+      break;
+    case 'start':
+      colorChoices = null;
+      log('¡Empezó la partida!', 'system');
+      if (client.snapshot().withSecretMission) client.requestMission();
+      break;
+    case 'mission':
+      $('#mission').textContent = client.missionText();
+      $('#mission-panel').hidden = false;
+      break;
+    case 'turn':
+      log(a.numjug === client.snapshot().numjug ? 'Es tu turno.' : `Turno de ${nameOf(a.numjug)}.`, 'system');
+      break;
+    case 'moveAfterConquest':
+      askCount(`Conquistaste ${countryName(a.dst)}. ¿Cuántos ejércitos más pasás desde ${countryName(a.src)}?`,
+        0, a.max, (n) => { if (n > 0) client.moveAfterConquest(a.src, a.dst, n); });
+      break;
+    case 'regroup':
+      askCount(`¿Cuántos ejércitos pasás de ${countryName(a.src)} a ${countryName(a.dst)}?`,
+        1, a.max, (n) => client.regroup(a.src, a.dst, n));
+      break;
+    case 'card':
+      log(`Recibiste la tarjeta de ${countryName(a.country)}.`, 'system');
+      break;
+    case 'exchange':
+      log(`Canje: recibís ${a.armies} ejércitos.`, 'system');
+      break;
+    case 'lost':
+      log(`${nameOf(a.numjug)} perdió.`, 'system');
+      break;
+    case 'surrender':
+      log(`${nameOf(a.numjug)} se rindió.`, 'system');
+      break;
+    case 'winner': {
+      const s = client.snapshot();
+      $('#winner-title').textContent = a.numjug === s.numjug ? '¡Ganaste!' : `Ganó ${nameOf(a.numjug)}`;
+      $('#winner-text').textContent = s.withSecretMission ? `Misión cumplida: ${client.missionText()}` : 'Conquistó el mundo.';
+      $('#winner-dialog').showModal();
+      break;
+    }
+    case 'disconnect':
+      log('Desconectado de la partida.', 'error');
+      break;
+    default:
+      break;
+  }
+  scheduleRender();
+}
+
+// ------------------------------------------------------------- rendering --
+
+let renderQueued = false;
+function scheduleRender() {
+  if (renderQueued) return;
+  renderQueued = true;
+  requestAnimationFrame(() => {
+    renderQueued = false;
+    render();
+  });
+}
+
+function render() {
+  if (!client) return;
+  snap = client.snapshot();
+  const s = snap.status;
+  const myTurn = snap.whosTurn === snap.numjug;
+
+  board.render(snap);
+
+  // Phase line
+  let phase = PHASES[s] ?? '';
+  if (snap.observer) phase = 'Observando';
+  else if ((s === STATUS.IDLE || s === STATUS.START || s === STATUS.POSTPLACE1 || s === STATUS.POSTPLACE2
+    || s === STATUS.POSTPLACE_CONTINENTS) && snap.whosTurn >= 0 && !myTurn) phase = `Turno de ${nameOf(snap.whosTurn)}`;
+  if (snap.roundNumber > 0) phase += ` · ronda ${snap.roundNumber}`;
+  $('#phase').textContent = phase;
+
+  renderPlayers(myTurn);
+
+  // Lobby
+  const inLobby = s === STATUS.CONNECTED || s === STATUS.ENABLED;
+  $('#lobby').hidden = !inLobby || snap.observer;
+  renderColors();
+  $('#options').hidden = s !== STATUS.ENABLED;
+  $('#start').hidden = s !== STATUS.ENABLED;
+  $('#add-robot').hidden = s !== STATUS.ENABLED;
+
+  // Actions
+  $('#actions').hidden = inLobby || snap.observer || s === STATUS.DISCONNECTED;
+  const show = (id, visible) => { $(id).hidden = !visible; };
+  show('#send-armies', placing(s));
+  show('#reset-attack', s === STATUS.ATTACK);
+  show('#repeat-attack', s === STATUS.ATTACK && snap.attack.src >= 0 && snap.attack.dst >= 0);
+  show('#regroup', s === STATUS.ATTACK || s === STATUS.MOVE);
+  show('#get-card', s === STATUS.ATTACK || s === STATUS.REGROUP || s === STATUS.MOVE);
+  show('#end-turn', attacking(s) || s === STATUS.REGROUP || s === STATUS.CARD);
+  $('#hint').textContent = hint(s);
+
+  renderDice();
+  renderCards(s);
+}
+
+function hint(s) {
+  if (placing(s)) {
+    const left = snap.placing.wanted - snap.placing.total;
+    const conts = snap.placing.wantedContinents ? ' (incluye ejércitos por continentes)' : '';
+    return left > 0
+      ? `Te quedan ${left} ejércitos por colocar${conts}. Clic en tus países para sumar, clic derecho para quitar.`
+      : 'Listo. Enviá los ejércitos.';
+  }
+  switch (s) {
+    case STATUS.ATTACK:
+    case STATUS.TURN_START:
+      return 'Clic en uno de tus países (con 2 o más ejércitos) y después en un país vecino enemigo.';
+    case STATUS.MOVE:
+      return 'Podés seguir atacando, reagrupar o terminar el turno.';
+    case STATUS.REGROUP:
+      return 'Clic en el país de origen y después en el de destino (deben ser vecinos y tuyos).';
+    case STATUS.CARD:
+      return 'Terminá el turno cuando quieras.';
+    case STATUS.IDLE:
+      return 'Esperá tu turno.';
+    default:
+      return '';
+  }
+}
+
+function renderPlayers(myTurn) {
+  const ul = $('#players');
+  ul.replaceChildren(...snap.players.map((p) => {
+    const li = document.createElement('li');
+    const color = PLAYER_COLORS[p.color];
+    li.classList.toggle('turn', p.numjug === snap.whosTurn);
+    li.classList.toggle('me', p.numjug === snap.numjug);
+    li.classList.toggle('out', p.status === STATUS.GAMEOVER);
+    const dot = document.createElement('span');
+    dot.className = 'dot';
+    dot.style.background = color?.fill ?? '#bbb';
+    const name = document.createElement('span');
+    name.className = 'pname';
+    name.textContent = `${p.name}${p.human ? '' : ' 🤖'}${p.numjug === snap.numjug ? ' (vos)' : ''}`;
+    const stats = document.createElement('span');
+    stats.className = 'stats';
+    if (p.countries >= 0) stats.textContent = `${p.countries} países · ${p.armies} ej. · ${p.cards} tarj.`;
+    li.append(dot, name, stats);
+    return li;
+  }));
+}
+
+function renderColors() {
+  const box = $('#colors');
+  if (!colorChoices || snap.status !== STATUS.CONNECTED) {
+    box.hidden = true;
+    return;
+  }
+  box.hidden = false;
+  box.replaceChildren(document.createTextNode('Elegí tu color: '), ...PLAYER_COLORS.map((c, i) => {
+    const b = document.createElement('button');
+    b.className = 'swatch';
+    b.style.background = c.fill;
+    b.title = c.name;
+    b.disabled = !colorChoices[i];
+    b.onclick = () => client.chooseColor(i);
+    return b;
+  }));
+}
+
+function renderDice() {
+  const d = snap.dice;
+  const key = JSON.stringify(d);
+  const box = $('#dice');
+  if (d.src < 0 || key === lastDice) return;
+  lastDice = key;
+  const faces = board.themeAssets.dice;
+  const row = (label, values, cls) => {
+    const div = document.createElement('div');
+    div.className = `dice-row ${cls}`;
+    div.append(Object.assign(document.createElement('span'), { textContent: label }));
+    for (const v of values.filter((n) => n > 0)) {
+      div.append(Object.assign(document.createElement('img'), { src: faces[v - 1], alt: String(v) }));
+    }
+    return div;
+  };
+  box.replaceChildren(
+    row(countryName(d.src), d.srcDice, 'atk'),
+    row(countryName(d.dst), d.dstDice, 'def'),
+  );
+  box.hidden = false;
+}
+
+function renderCards(s) {
+  const mine = snap.countries.filter((c) => c.card.owner === snap.numjug);
+  $('#cards-panel').hidden = mine.length === 0;
+  for (const id of [...selectedCards]) if (!mine.some((c) => c.id === id)) selectedCards.delete(id);
+
+  const imgs = board.themeAssets.cards;
+  $('#cards').replaceChildren(...mine.map((c) => {
+    const b = document.createElement('button');
+    b.className = 'tcard';
+    b.classList.toggle('picked', selectedCards.has(c.id));
+    b.classList.toggle('used', c.card.used);
+    const img = document.createElement('img');
+    img.src = imgs[c.card.kind] ?? '';
+    img.alt = '';
+    const label = document.createElement('span');
+    label.textContent = countryName(c.id);
+    b.append(img, label);
+    b.title = c.owner === snap.numjug && !c.card.used
+      ? 'Clic para elegirla para canje. Doble clic: poner 2 ejércitos en este país.'
+      : 'Clic para elegirla para canje.';
+    b.onclick = () => {
+      if (selectedCards.has(c.id)) selectedCards.delete(c.id);
+      else if (selectedCards.size < 3) selectedCards.add(c.id);
+      scheduleRender();
+    };
+    b.ondblclick = () => client.cardArmies(c.id);
+    return b;
+  }));
+  $('#exchange').disabled = selectedCards.size !== 3 || !placing(s);
+}
+
+// --------------------------------------------------------------- controls --
+
+function wireButtons() {
+  $('#add-robot').onclick = () => client.addRobot();
+  $('#start').onclick = () => {
+    client.setGameOptions({
+      secretMission: $('#opt-mission').checked,
+      commonMission: $('#opt-common').checked,
+      fogOfWar: $('#opt-fog').checked,
+    });
+    client.start();
+  };
+  $('#send-armies').onclick = () => client.sendArmies();
+  $('#reset-attack').onclick = () => client.resetAttack();
+  $('#repeat-attack').onclick = () => client.repeatAttack();
+  $('#regroup').onclick = () => client.startRegroup();
+  $('#get-card').onclick = () => client.getCard();
+  $('#end-turn').onclick = () => client.endTurn();
+  $('#exchange').onclick = () => {
+    const [a, b, c] = selectedCards;
+    if (client.exchange(a, b, c)) selectedCards.clear();
+  };
+  $('#chat-form').onsubmit = (e) => {
+    e.preventDefault();
+    const text = $('#chat').value.trim();
+    if (text) client.chat(text);
+    $('#chat').value = '';
+  };
+  for (const b of document.querySelectorAll('#game button')) {
+    b.addEventListener('click', scheduleRender);
+  }
+}
+
+function askCount(text, min, max, done) {
+  const dialog = $('#count-dialog');
+  const input = $('#count');
+  $('#count-text').textContent = text;
+  input.min = String(min);
+  input.max = String(max);
+  input.value = String(max);
+  $('#count-value').textContent = input.value;
+  input.oninput = () => { $('#count-value').textContent = input.value; };
+  dialog.onclose = () => {
+    if (dialog.returnValue === 'ok') done(Number(input.value));
+    scheduleRender();
+  };
+  dialog.returnValue = '';
+  dialog.showModal();
+}
+
+function log(text, kind = 'info', who = null, color = null) {
+  const ol = $('#log');
+  const li = document.createElement('li');
+  li.className = kind;
+  if (who) {
+    const b = document.createElement('b');
+    b.textContent = `${who}: `;
+    if (color != null && PLAYER_COLORS[color]) b.style.color = PLAYER_COLORS[color].fill;
+    li.append(b);
+  }
+  li.append(document.createTextNode(text.trim()));
+  ol.append(li);
+  while (ol.children.length > 300) ol.firstChild.remove();
+  ol.scrollTop = ol.scrollHeight;
+}

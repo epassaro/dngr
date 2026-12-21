@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tenés Empanadas Graciela</title>
+  <link rel="icon" href="assets/pix/teg_icono.png">
+  <link rel="stylesheet" href="src/style.css">
+</head>
+<body>
+  <!-- Home: create a room or join the one in the link -->
+  <section id="home" class="screen">
+    <div class="card home-card">
+      <img src="assets/pix/teg_icono_64.png" alt="" width="64" height="64">
+      <h1>Tenés Empanadas Graciela</h1>
+      <p class="muted">Conquistá el mundo con amigos, directo desde el navegador.</p>
+      <label>Tu nombre <input id="name" maxlength="20" autocomplete="nickname" required></label>
+      <div id="home-create">
+        <button id="create" class="primary">Crear partida</button>
+        <p class="muted small">Vas a ser el anfitrión: la partida corre en tu navegador, así que dejá esta pestaña abierta.</p>
+      </div>
+      <div id="home-join" hidden>
+        <button id="join" class="primary">Unirme a la partida</button>
+        <label class="inline"><input type="checkbox" id="observer"> Entrar como observador</label>
+      </div>
+      <p id="home-error" class="error" hidden></p>
+    </div>
+  </section>
+
+  <!-- Game -->
+  <section id="game" class="screen" hidden>
+    <header class="topbar">
+      <strong>TEG</strong>
+      <span id="phase" class="phase"></span>
+      <span class="spacer"></span>
+      <button id="share" class="ghost" hidden>Copiar link de invitación</button>
+      <select id="theme" title="Tema del mapa">
+        <option value="TEG">Tema TEG</option>
+        <option value="m2">Tema M2</option>
+        <option value="teg_classic">Tema clásico</option>
+      </select>
+    </header>
+
+    <main class="layout">
+      <div id="map" class="map"></div>
+
+      <aside class="side">
+        <section class="panel">
+          <h2>Jugadores</h2>
+          <ul id="players" class="players"></ul>
+        </section>
+
+        <section id="lobby" class="panel" hidden>
+          <h2>Sala de espera</h2>
+          <div id="colors" class="colors" hidden></div>
+          <div id="options">
+            <label class="inline"><input type="checkbox" id="opt-mission" checked> Misiones secretas</label>
+            <label class="inline"><input type="checkbox" id="opt-common" checked> Misión común (30 países)</label>
+            <label class="inline"><input type="checkbox" id="opt-fog"> Niebla de guerra</label>
+          </div>
+          <div class="row">
+            <button id="add-robot">Agregar robot</button>
+            <button id="start" class="primary">Empezar</button>
+          </div>
+        </section>
+
+        <section id="actions" class="panel" hidden>
+          <h2>Acciones</h2>
+          <p id="hint" class="hint"></p>
+          <div class="row wrap">
+            <button id="send-armies" class="primary">Enviar ejércitos</button>
+            <button id="reset-attack">Reiniciar ataque</button>
+            <button id="repeat-attack">Repetir ataque</button>
+            <button id="regroup">Reagrupar</button>
+            <button id="get-card">Pedir tarjeta</button>
+            <button id="end-turn" class="primary">Terminar turno</button>
+          </div>
+          <div id="dice" class="dice" hidden></div>
+        </section>
+
+        <section id="mission-panel" class="panel" hidden>
+          <h2>Tu misión</h2>
+          <p id="mission"></p>
+        </section>
+
+        <section id="cards-panel" class="panel" hidden>
+          <h2>Tus tarjetas</h2>
+          <div id="cards" class="cards"></div>
+          <button id="exchange" disabled>Canjear 3 tarjetas</button>
+        </section>
+
+        <section class="panel log-panel">
+          <h2>Mensajes</h2>
+          <ol id="log" class="log"></ol>
+          <form id="chat-form" class="row">
+            <input id="chat" placeholder="Escribí un mensaje…" autocomplete="off">
+            <button>Enviar</button>
+          </form>
+        </section>
+      </aside>
+    </main>
+  </section>
+
+  <dialog id="count-dialog">
+    <form method="dialog">
+      <p id="count-text"></p>
+      <input id="count" type="range" min="0" max="1" value="1">
+      <output id="count-value"></output>
+      <menu>
+        <button value="cancel" id="count-cancel">Cancelar</button>
+        <button value="ok" class="primary">Mover</button>
+      </menu>
+    </form>
+  </dialog>
+
+  <dialog id="winner-dialog">
+    <form method="dialog">
+      <h2 id="winner-title"></h2>
+      <p id="winner-text"></p>
+      <menu><button class="primary">Cerrar</button></menu>
+    </form>
+  </dialog>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

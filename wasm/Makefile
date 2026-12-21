@@ -10,7 +10,7 @@ OUT ?= ../web/public/wasm
 OBJ := ../build/wasm
 
 CXX := em++
-CXXFLAGS := -std=gnu++20 -O2 -fsigned-char -DHAVE_CONFIG_H -DNDEBUG \
+CXXFLAGS := -std=gnu++20 -O2 -fsigned-char -DHAVE_CONFIG_H -DNDEBUG -include config.h \
 	-I. -I$(SRC) -I$(SRC)/common -I$(SRC)/client \
 	-Wall -Wno-unused-parameter -Wno-unused-variable -Wno-unused-but-set-variable \
 	-Wno-unused-function -Wno-sign-compare
@@ -24,7 +24,10 @@ SERVER := player sernet countries play turno console helper missions options xml
 CLIENT := player misc inputfd outputfd helper fichas attack reagrupe ejer2 canje web_bridge
 ROBOT := main gui ai ai_msg ai_misc ai_fichas
 
-COMMON_O := $(COMMON:%=$(OBJ)/common/%.o)
+LANGS ?= es
+I18N_O := $(OBJ)/i18n.o $(OBJ)/i18n_table.o
+
+COMMON_O := $(COMMON:%=$(OBJ)/common/%.o) $(I18N_O)
 SERVER_O := $(SERVER:%=$(OBJ)/server/%.o)
 CLIENT_O := $(CLIENT:%=$(OBJ)/client/%.o)
 GUIWEB_O := $(OBJ)/client/main.o $(OBJ)/client/gui-web/web.o
@@ -46,6 +49,17 @@ $(OUT)/teg-robot.js: $(ROBOT_O) $(CLIENT_O) $(COMMON_O)
 
 # server/main.cpp keeps game_init() & co. but its main() is replaced by web_main.cpp
 $(OBJ)/server/main.o: CXXFLAGS += -DTEGSERVER_OMIT_MAIN
+
+$(OBJ)/i18n_table.cpp: gen_i18n.py $(LANGS:%=$(SRC)/po/%.po)
+	@mkdir -p $(@D)
+	python3 gen_i18n.py $@ $(LANGS:%=$(SRC)/po/%.po)
+
+$(OBJ)/i18n_table.o: $(OBJ)/i18n_table.cpp i18n_table.h
+	$(CXX) $(CXXFLAGS) -c $< -o $@
+
+$(OBJ)/i18n.o: i18n.cpp i18n_table.h libintl.h
+	@mkdir -p $(@D)
+	$(CXX) $(CXXFLAGS) -c $< -o $@
 
 $(OBJ)/%.o: $(SRC)/%.cpp config.h
 	@mkdir -p $(@D)

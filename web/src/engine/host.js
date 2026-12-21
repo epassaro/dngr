@@ -8,23 +8,23 @@
 // code is not re-entrant (the server may be in the middle of processing a
 // line when it sends something that makes a robot answer).
 
-import { later, toWasm } from './util.js';
+import { later, toWasm, withLanguage } from './util.js';
 
 export class TegHost {
   /**
    * @param {object} factories  { createTegServer, createTegRobot } from the
    *                            Emscripten builds.
-   * @param {object} [options]  { seed, robotTickMs, log }
+   * @param {object} [options]  { seed, robotTickMs, log, lang }
    */
   static async create(factories, options = {}) {
     const host = new TegHost(factories, options);
-    host.server = await factories.createTegServer({
+    host.server = await factories.createTegServer(withLanguage({
       onSend: (id, text) => host.#toPeer(id, text),
       onClosed: (id) => host.#closed(id),
       onLaunchRobot: (id) => host.#launchRobot(id),
       print: (t) => host.log('[server]', t),
       printErr: (t) => host.log('[server]', t),
-    });
+    }, host.lang));
     const seed = options.seed ?? (Math.random() * 0x7fffffff) >>> 0;
     host.server._teg_server_init(seed);
     return host;
@@ -34,6 +34,7 @@ export class TegHost {
     this.factories = factories;
     this.robotTickMs = options.robotTickMs ?? 1000;
     this.log = options.log ?? (() => {});
+    this.lang = options.lang;
     /** @type {Map<number, {send:(t:string)=>void, close:()=>void}>} */
     this.peers = new Map();
     this.robots = new Set();
@@ -93,7 +94,7 @@ export class TegHost {
     const feedRobot = (text) =>
       toWasm(robot.module, text, (ptr, len) => robot.module._teg_client_feed(ptr, len));
 
-    const module = await this.factories.createTegRobot({
+    const module = await this.factories.createTegRobot(withLanguage({
       arguments: ['--connected'],
       onSend: (text) => later(() => this.#feed(id, text)),
       onExit: () => {
@@ -104,7 +105,7 @@ export class TegHost {
       },
       print: (t) => this.log('[robot]', t),
       printErr: (t) => this.log('[robot]', t),
-    });
+    }, this.lang));
     if (!this.robots.has(robot)) return; // dropped while loading
     robot.module = module;
     for (const text of robot.inbox.splice(0)) feedRobot(text);

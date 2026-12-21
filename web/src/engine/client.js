@@ -3,7 +3,7 @@
 // The UI listens to 'gui' events (the gui_* callbacks of the C++ client),
 // reads the state with snapshot() and acts with the methods below.
 
-import { later, toWasm, withCString } from './util.js';
+import { later, toWasm, withCString, withLanguage } from './util.js';
 
 export const STATUS = Object.freeze({
   DISCONNECTED: 0, CONNECTED: 1, GAMEOVER: 2, ENABLED: 3, START: 4,
@@ -15,19 +15,19 @@ export const STATUS = Object.freeze({
 export class TegClient extends EventTarget {
   /**
    * @param {Function} createTegClient  factory from the Emscripten build
-   * @param {object} [options]  { log }
+   * @param {object} [options]  { log, lang }
    */
   static async create(createTegClient, options = {}) {
     const client = new TegClient();
     const log = options.log ?? (() => {});
-    client.module = await createTegClient({
+    client.module = await createTegClient(withLanguage({
       onGui: (event, args) => client.dispatchEvent(Object.assign(new Event('gui'), { name: event, args })),
       onSend: (text) => {
         if (client.link) later(() => client.link?.send(text));
       },
       print: (t) => log('[client]', t),
       printErr: (t) => log('[client]', t),
-    });
+    }, options.lang));
     return client;
   }
 
@@ -88,4 +88,5 @@ export class TegClient extends EventTarget {
   surrender() { this.module._teg_client_surrender(); }
   requestMission() { this.module._teg_client_request_mission(); }
   requestScores() { this.module._teg_client_request_scores(); }
+  requestStatus() { this.module._teg_client_request_status(); }
 }
