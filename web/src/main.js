@@ -4,6 +4,7 @@ import { TegClient, STATUS } from './engine/client.js';
 import { TegHost } from './engine/host.js';
 import { hostRoom, joinGame, newRoomId } from './net/room.js';
 import { Attention, Banner, BoardFx, Sound, Toasts } from './ui/fx.js';
+import { startEditor } from './ui/editor.js';
 import { BoardView, loadTheme, PLAYER_COLORS } from './ui/map.js';
 
 const $ = (sel) => document.querySelector(sel);
@@ -746,7 +747,7 @@ function renderLobby(s) {
     const c = PLAYER_COLORS[p.color];
     li.innerHTML = `<span class="dot" style="background:${c?.fill ?? 'transparent'}; border-style:${c ? 'solid' : 'dashed'}"></span>`;
     li.append(document.createTextNode(`${p.name}${p.human ? '' : ' 🤖'}${p.numjug === snap.numjug ? ' (vos)' : ''}`));
-    if (!c) li.append(Object.assign(document.createElement('span'), { className: 'step-note', textContent: ' eligiendo color…' }));
+    if (!c) li.append(Object.assign(document.createElement('span'), { className: 'step-note choosing', textContent: '— eligiendo color…' }));
     return li;
   }));
 }
@@ -985,4 +986,16 @@ function log(text, kind = 'info', who = null, color = null) {
   while (ol.children.length > 2000) ol.firstChild.remove();
   ol.scrollTop = ol.scrollHeight;
   return li;
+}
+
+// ------------------------------------------------------------ map editor --
+
+// ?editar: only the map, to place army counters and names by hand (see
+// ui/editor.js); no game is started.
+if (new URLSearchParams(location.search).has('editar')) {
+  const createTegClient = await wasm('teg-client');
+  const c = await TegClient.create(createTegClient, { lang: LANG }); // for the country names
+  await showGame(c, { host: false });
+  $('#game').classList.add('editor-mode');
+  startEditor(board, (text) => toasts.show(text, { kind: 'good' }));
 }

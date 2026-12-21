@@ -107,6 +107,66 @@ def clean_country(path_in, path_out):
     return label
 
 
+# Hand-picked layout for some countries, where the automatic placement of the
+# page (counter in the best spot, horizontal name below) does not look right.
+# army_at: the counter's position in the country image; label: "vertical"
+# (along the country, below the counter) or "tilted" (the original angle);
+# label_at / label_angle: the name's centre (in the country image) and angle.
+# The table is easiest to make with the map editor: http://localhost:5173/?editar
+# Placed by hand with the map editor (?editar); countries not listed would be placed automatically.
+TWEAKS = {
+    'Argentina': {'army_at': (40, 44), 'label_at': (24, 43), 'label_angle': -63},
+    'Brasil': {'army_at': (52, 39), 'label_at': (52, 54), 'label_angle': 0},
+    'Chile': {'army_at': (9, 26), 'label_at': (10, 48), 'label_angle': -90},
+    'Colombia': {'army_at': (36, 18), 'label_at': (35, 34), 'label_angle': 0},
+    'Peru': {'army_at': (31, 20), 'label_at': (31, 36), 'label_angle': 0},
+    'Uruguay': {'army_at': (26, 16), 'label_at': (26, 31), 'label_angle': 0},
+    'Mexico': {'army_at': (52, 25), 'label_at': (63, 42), 'label_angle': 0},
+    'California': {'army_at': (50, 26), 'label_at': (49, 40), 'label_angle': 0},
+    'Orgeon': {'army_at': (55, 44), 'label_at': (55, 60), 'label_angle': 0},
+    'Nueva_York': {'army_at': (40, 56), 'label_at': (67, 70), 'label_angle': 0},
+    'Alaska': {'army_at': (23, 57), 'label_at': (23, 74), 'label_angle': 0},
+    'Yukon': {'army_at': (35, 61), 'label_at': (35, 78), 'label_angle': 0},
+    'Canada': {'army_at': (43, 60), 'label_at': (43, 76), 'label_angle': 0},
+    'Terranova': {'army_at': (29, 36), 'label_at': (42, 54), 'label_angle': 0},
+    'Labrador': {'army_at': (26, 20), 'label_at': (27, 36), 'label_angle': 0},
+    'Groenlandia': {'army_at': (62, 31), 'label_at': (63, 46), 'label_angle': 0},
+    'Sahara': {'army_at': (42, 30), 'label_at': (42, 46), 'label_angle': 0},
+    'Zaire': {'army_at': (40, 16), 'label_at': (39, 32), 'label_angle': 0},
+    'Etiopia': {'army_at': (55, 20), 'label_at': (55, 37), 'label_angle': 0},
+    'Egipto': {'army_at': (74, 20), 'label_at': (74, 36), 'label_angle': 0},
+    'Madagascar': {'army_at': (12, 33), 'label_at': (27, 40), 'label_angle': -68},
+    'Sudafrica': {'army_at': (31, 27), 'label_at': (31, 43), 'label_angle': 0},
+    'Australia': {'army_at': (53, 36), 'label_at': (53, 51), 'label_angle': 0},
+    'Borneo': {'army_at': (14, 25), 'label_at': (17, 41), 'label_angle': 0},
+    'Java': {'army_at': (16, 19), 'label_at': (13, 36), 'label_angle': 0},
+    'Sumatra': {'army_at': (23, 19), 'label_at': (26, 36), 'label_angle': 0},
+    'Espania': {'army_at': (30, 27), 'label_at': (30, 45), 'label_angle': 0},
+    'Francia': {'army_at': (40, 37), 'label_at': (40, 54), 'label_angle': 0},
+    'Alemania': {'army_at': (35, 45), 'label_at': (36, 62), 'label_angle': 0},
+    'Italia': {'army_at': (28, 29), 'label_at': (29, 46), 'label_angle': 0},
+    'Polonia': {'army_at': (57, 35), 'label_at': (58, 52), 'label_angle': 0},
+    'Rusia': {'army_at': (49, 75), 'label_at': (49, 91), 'label_angle': 0},
+    'Suecia': {'army_at': (28, 28), 'label_at': (28, 45), 'label_angle': 0},
+    'Gran_Bretana': {'army_at': (40, 55), 'label_at': (30, 45), 'label_angle': -45},
+    'Islandia': {'army_at': (32, 32), 'label_at': (32, 48), 'label_angle': 0},
+    'Arabia': {'army_at': (41, 26), 'label_at': (40, 43), 'label_angle': 0},
+    'Israel': {'army_at': (30, 21), 'label_at': (21, 37), 'label_angle': 0},
+    'Turquia': {'army_at': (65, 16), 'label_at': (65, 33), 'label_angle': 0},
+    'India': {'army_at': (37, 25), 'label_at': (37, 42), 'label_angle': 0},
+    'Malasia': {'army_at': (36, 27), 'label_at': (37, 42), 'label_angle': 0},
+    'Iran': {'army_at': (38, 64), 'label_at': (47, 81), 'label_angle': 0},
+    'Gobi': {'army_at': (30, 33), 'label_at': (29, 50), 'label_angle': 0},
+    'China': {'army_at': (62, 87), 'label_at': (62, 103), 'label_angle': 0},
+    'Mongolia': {'army_at': (50, 27), 'label_at': (50, 44), 'label_angle': 0},
+    'Siberia': {'army_at': (57, 38), 'label_at': (48, 55), 'label_angle': 0},
+    'Aral': {'army_at': (25, 32), 'label_at': (26, 49), 'label_angle': 0},
+    'Tartaria': {'army_at': (25, 21), 'label_at': (24, 36), 'label_angle': 0},
+    'Tamyr': {'army_at': (23, 18), 'label_at': (23, 34), 'label_angle': 0},
+    'Kamtchatka': {'army_at': (27, 18), 'label_at': (27, 34), 'label_angle': 0},
+    'Japon': {'army_at': (34, 20), 'label_at': (36, 36), 'label_angle': 0},
+}
+
 # Labels of the arrows that leave the board ("A KAMCHATKA"…): box to erase in
 # board coordinates, where to write the new label, and the destination country
 # (id of the game engine, so the page writes its name in the player's language).
@@ -172,6 +232,14 @@ def main():
         if label:
             x, y, a = label
             tag = tag.replace('file=', f'label_x="{x}" label_y="{y}" label_angle="{a}" file=', 1)
+        tweak = TWEAKS.get(re.search(r'name="([^"]+)"', tag).group(1), {})
+        if 'army_at' in tweak:
+            tag = tag.replace('file=', 'army_at="%d,%d" file=' % tweak['army_at'], 1)
+        if 'label' in tweak:
+            tag = tag.replace('file=', f'label_style="{tweak["label"]}" file=', 1)
+        if 'label_at' in tweak:
+            x, y = tweak['label_at']
+            tag = tag.replace('file=', f'label_at="{x},{y}" label_rot="{tweak.get("label_angle", 0)}" file=', 1)
         return tag
 
     xml = re.sub(r'<country\b[^>]*>', country, xml)

@@ -47,6 +47,11 @@ export async function loadTheme(base) {
         label: c.hasAttribute('label_x')
           ? { x: num(c, 'label_x'), y: num(c, 'label_y'), angle: num(c, 'label_angle') }
           : null,
+        // hand-picked layout (clean-theme.py TWEAKS)
+        armyAt: c.getAttribute('army_at')?.split(',').map(Number) ?? null,
+        labelStyle: c.getAttribute('label_style'),
+        labelAt: c.getAttribute('label_at')?.split(',').map(Number) ?? null,
+        labelRot: num(c, 'label_rot'),
       });
     }
   }
@@ -290,9 +295,11 @@ export class BoardView extends EventTarget {
       const h = it.label.offsetHeight;
       if (!w) continue;
       const tilted = (c.label.angle > 80 ? c.label.angle - 180 : c.label.angle) * Math.PI / 180;
-      // the counter: where it and the name below it both fit, else the deepest point
-      const fit = bestSpot(it.dist, it.w, it.h, w);
-      const marker = fit ? { x: c.x + fit.x, y: c.y + fit.y } : it.deepest;
+      // the counter: hand-picked, or where it and the name below it both fit, else
+      // the deepest point
+      const fit = c.armyAt || c.labelStyle ? null : bestSpot(it.dist, it.w, it.h, w);
+      const marker = c.armyAt ? { x: c.x + c.armyAt[0], y: c.y + c.armyAt[1] }
+        : fit ? { x: c.x + fit.x, y: c.y + fit.y } : it.deepest;
       it.marker = marker;
       it.army.style.left = `${marker.x}px`;
       it.army.style.top = `${marker.y}px`;
@@ -347,9 +354,22 @@ export class BoardView extends EventTarget {
           }
         }
       };
-      if (fit) best = { p: { x: marker.x, y: marker.y + LABEL_GAP + h / 2 }, a: 0, k: 1 };
+      if (c.labelAt) {
+        // placed by hand (map editor)
+        best = { p: { x: c.x + c.labelAt[0], y: c.y + c.labelAt[1] }, a: c.labelRot * Math.PI / 180, k: 1 };
+      } else if (c.labelStyle === 'vertical') {
+        // along the country, below the counter, read bottom to top
+        best = { p: { x: marker.x, y: marker.y + LABEL_GAP + w / 2 }, a: -Math.PI / 2, k: 1 };
+      } else if (c.labelStyle === 'tilted') {
+        // the original angle, but below the counter like every other name
+        const extent = w * Math.abs(Math.sin(tilted)) + h * Math.abs(Math.cos(tilted));
+        best = { p: { x: marker.x, y: marker.y + LABEL_GAP + extent / 2 - 2 }, a: tilted, k: 1 };
+      } else if (fit || c.armyAt) {
+        const p = { x: marker.x, y: marker.y + LABEL_GAP + h / 2 };
+        best = { p, a: 0, k: 1, outside: inside(p, 0, 1) < 0.95 };
+      }
       // otherwise: fully inside first; then allowing a little of it over the border
-      for (const [k, share] of best ? [] : [[1, 0.85], [0.9, 0.85]]) {
+      for (const [k, share] of best || c.labelStyle ? [] : [[1, 0.85], [0.9, 0.85]]) {
         for (const p of below()) {
           if (inside(p, 0, k) >= share) {
             best = { p, a: 0, k };
@@ -379,8 +399,9 @@ export class BoardView extends EventTarget {
       it.label.style.left = `${p.x}px`;
       it.label.style.top = `${p.y}px`;
       it.label.style.transform = `translate(-50%, -50%) rotate(${angle * 180 / Math.PI}deg) scale(${k})`;
+      it.placed = { x: p.x, y: p.y, angle: angle * 180 / Math.PI, k };
       it.label.classList.toggle('moved', Boolean(best));
-      it.label.classList.toggle('outside', Boolean(best?.outside));
+      it.label.classList.toggle('outside', Boolean(best?.outside) || inside(p, angle, k) < 0.95);
     }
   }
 
