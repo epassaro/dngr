@@ -54,12 +54,63 @@
     </header>
 
     <main class="layout">
-      <div id="map" class="map"></div>
+      <div id="map" class="map">
+        <!-- Lobby: a card over the map, step by step -->
+        <div id="lobby" class="lobby-overlay" hidden>
+          <div class="lobby-card" role="dialog" aria-labelledby="lobby-title">
+            <h2 id="lobby-title">Preparemos la partida</h2>
+            <ol class="steps">
+              <li id="step-color">
+                <span class="step-title">Elegí tu color</span>
+                <div id="colors" class="colors"></div>
+                <span id="my-color" class="step-done" hidden></span>
+              </li>
+              <li id="step-invite" class="host-only">
+                <span class="step-title">Invitá a tus amigos</span>
+                <div class="invite-row">
+                  <input id="invite-url" readonly aria-label="Link de invitación">
+                  <button id="invite-copy">🔗 Copiar</button>
+                </div>
+                <span class="step-note">Mandales este link. Entran hasta 6 jugadores en total.</span>
+              </li>
+              <li id="step-robots" class="host-only">
+                <span class="step-title">Sumá robots <span class="muted">(opcional)</span></span>
+                <div class="row">
+                  <button id="add-robot">🤖 Agregar robot</button>
+                  <span id="robot-count" class="step-note"></span>
+                </div>
+              </li>
+              <li id="step-options" class="host-only">
+                <span class="step-title">Elegí las reglas</span>
+                <div id="options">
+                  <label class="inline"><input type="checkbox" id="opt-mission" checked>
+                    <span>Misiones secretas <span class="step-note">— cada uno tiene un objetivo oculto; si no, gana quien conquiste el mundo</span></span></label>
+                  <label class="inline"><input type="checkbox" id="opt-common" checked>
+                    <span>Misión común <span class="step-note">— además, gana quien llegue a 30 países</span></span></label>
+                  <label class="inline"><input type="checkbox" id="opt-fog">
+                    <span>Niebla de guerra <span class="step-note">— solo ves los ejércitos cerca de tus países</span></span></label>
+                </div>
+              </li>
+              <li id="step-start" class="host-only">
+                <span class="step-title">¡A jugar!</span>
+                <button id="start" class="primary">Empezar la partida</button>
+                <span id="start-note" class="step-note"></span>
+              </li>
+            </ol>
+            <p id="lobby-wait" class="lobby-wait" hidden>Esperando que el anfitrión empiece la partida…</p>
+            <div class="lobby-players">
+              <h3>En la sala</h3>
+              <ul id="lobby-players"></ul>
+            </div>
+          </div>
+        </div>
+      </div>
 
       <aside class="side">
         <section class="panel">
           <h2>Jugadores</h2>
           <ul id="players" class="players"></ul>
+          <label class="inline small robot-speed" id="notify-label"><input type="checkbox" id="notify"> Avisarme cuando me toque (si estoy en otra pestaña)</label>
           <label class="inline small robot-speed" id="robot-speed-label">Velocidad de los robots
             <select id="robot-speed">
               <option value="2500">Lenta</option>
@@ -70,19 +121,6 @@
           </label>
         </section>
 
-        <section id="lobby" class="panel" hidden>
-          <h2>Sala de espera</h2>
-          <div id="colors" class="colors" hidden></div>
-          <div id="options">
-            <label class="inline"><input type="checkbox" id="opt-mission" checked> Misiones secretas</label>
-            <label class="inline"><input type="checkbox" id="opt-common" checked> Misión común (30 países)</label>
-            <label class="inline"><input type="checkbox" id="opt-fog"> Niebla de guerra</label>
-          </div>
-          <div class="row">
-            <button id="add-robot">Agregar robot</button>
-            <button id="start" class="primary">Empezar</button>
-          </div>
-        </section>
 
         <section id="actions" class="panel" hidden>
           <h2>Acciones</h2>

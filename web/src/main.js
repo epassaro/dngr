@@ -3,7 +3,7 @@
 import { TegClient, STATUS } from './engine/client.js';
 import { TegHost } from './engine/host.js';
 import { hostRoom, joinGame, newRoomId } from './net/room.js';
-import { BoardFx, Sound, Toasts } from './ui/fx.js';
+import { Attention, Banner, BoardFx, Sound, Toasts } from './ui/fx.js';
 import { BoardView, loadTheme, PLAYER_COLORS } from './ui/map.js';
 
 const $ = (sel) => document.querySelector(sel);
@@ -138,8 +138,16 @@ async function startAsHost(id, name) {
     share.textContent = '¡Link copiado!';
     setTimeout(() => { share.innerHTML = label(); }, 2000);
   };
-  // the link right in the message, copied with a click
+  // the link right in the message, copied with a click, and in the lobby
   const url = `${location.origin}${location.pathname}#sala=${id}`;
+  $('#invite-url').value = url;
+  $('#invite-url').onfocus = (e) => e.target.select();
+  $('#invite-copy').onclick = async () => {
+    await navigator.clipboard.writeText(url);
+    $('#invite-copy').textContent = '✓ Copiado';
+    $('#step-invite').classList.add('done');
+    setTimeout(() => { $('#invite-copy').textContent = '🔗 Copiar'; }, 2000);
+  };
   const li = log('Partida creada. Compartí el link para que se unan: ', 'system');
   const a = document.createElement('a');
   a.href = url;
@@ -203,6 +211,8 @@ let everConnected = false;
 let sound;
 let toasts;
 let fx;
+let banner;
+const attention = new Attention(document.title);
 /** Owner and armies of each country at the previous render, to animate changes. */
 let previous = null;
 
@@ -239,6 +249,9 @@ const attacking = (s) => [STATUS.ATTACK, STATUS.TURN_START, STATUS.MOVE].include
 
 async function showGame(c, { host }) {
   client = c;
+  // the lobby steps that only the host does
+  for (const el of document.querySelectorAll('.host-only')) el.hidden = !host;
+  $('#lobby-wait').hidden = host;
   $('#home').hidden = true;
   $('#game').hidden = false;
 
@@ -246,6 +259,7 @@ async function showGame(c, { host }) {
   sound = new Sound();
   toasts = new Toasts($('#map'));
   fx = new BoardFx(board);
+  banner = new Banner($('#map'));
   const mute = $('#mute');
   const showMute = () => {
     mute.innerHTML = sound.muted ? ICON_SOUND_OFF : ICON_SOUND_ON;
@@ -280,6 +294,7 @@ async function showGame(c, { host }) {
   // it can be changed in the middle of a game too.
   $('#robot-speed-label').hidden = !host;
   $('#robot-speed').value = localStorage.getItem('teg-robot-speed') ?? '1400';
+  if ($('#robot-speed').selectedIndex < 0) $('#robot-speed').value = '1400'; // stored value not offered
   $('#robot-speed').onchange = () => localStorage.setItem('teg-robot-speed', $('#robot-speed').value);
   // Handle for the end-to-end tests (web/test/e2e.mjs); only in development.
   if (import.meta.env.DEV) window.__teg = { client, board, host };
@@ -359,17 +374,25 @@ function onGui(e) {
       const mine = a.numjug === client.snapshot().numjug;
       if (mine) conquestsThisTurn = 0;
       if (mine) {
-        toasts.show('<b>¡Es tu turno!</b> Atacá, reagrupá o terminá el turno.', { kind: 'me', ms: 4000 });
+        banner.show('¡Tu turno!', 'Atacá, reagrupá o terminá el turno');
         sound.myTurn();
+        attention.call('¡Tu turno!');
       } else {
         toasts.show(`Turno de ${who(a.numjug)}`, { ms: 2200 });
       }
       break;
     }
-    case 'placeArmies':
-      toasts.show(`<b>Colocá ${a.count} ejércitos</b> en tus países.`, { kind: 'me', ms: 4000 });
+    case 'placeArmies': {
+      // continent bonuses must go inside each continent: say so
+      const conts = client.snapshot().placing.continents;
+      const sub = conts.length
+        ? `Al menos ${conts.map((c) => `${c.required} en ${escape(c.name)}`).join(', ')}`
+        : 'Tocá tus países para sumar';
+      banner.show(`Colocá ${a.count} ejércitos`, sub, 3200);
       sound.myTurn();
+      attention.call(`Colocá ${a.count} ejércitos`);
       break;
+    }
     case 'attack':
       fx.fighting(a.src, a.dst);
       break;
@@ -520,10 +543,7 @@ function render() {
   // Lobby
   const inLobby = s === STATUS.CONNECTED || s === STATUS.ENABLED;
   $('#lobby').hidden = !inLobby || snap.observer;
-  renderColors();
-  $('#options').hidden = s !== STATUS.ENABLED;
-  $('#start').hidden = s !== STATUS.ENABLED;
-  $('#add-robot').hidden = s !== STATUS.ENABLED;
+  if (inLobby) renderLobby(s);
 
   // Actions
   $('#actions').hidden = inLobby || snap.observer || s === STATUS.DISCONNECTED;
@@ -624,6 +644,38 @@ function renderPlayers(myTurn) {
   }));
 }
 
+/** The lobby card: each step is marked done as the player goes. */
+function renderLobby(s) {
+  const me = playerByNum(snap.numjug);
+  const colorChosen = s === STATUS.ENABLED && me;
+  $('#step-color').classList.toggle('done', Boolean(colorChosen));
+  $('#my-color').hidden = !colorChosen;
+  if (colorChosen) {
+    const c = PLAYER_COLORS[me.color];
+    $('#my-color').innerHTML = `<span class="dot" style="background:${c?.fill}"></span> ${c?.name ?? ''}`;
+  }
+  renderColors();
+
+  // the next steps need a colour first
+  for (const id of ['#step-robots', '#step-options', '#step-start']) $(id).classList.toggle('locked', !colorChosen);
+  const robots = snap.players.filter((p) => !p.human).length;
+  $('#robot-count').textContent = robots ? `${robots} robot${robots > 1 ? 's' : ''} en la sala` : '';
+  $('#step-robots').classList.toggle('done', robots > 0);
+  $('#add-robot').disabled = !colorChosen || snap.players.length >= 6;
+  const ready = snap.players.filter((p) => p.status >= STATUS.ENABLED).length;
+  $('#start').disabled = !colorChosen || ready < 2;
+  $('#start-note').textContent = ready < 2 ? 'Hacen falta al menos 2 jugadores (pueden ser robots).' : `${ready} jugadores listos.`;
+
+  $('#lobby-players').replaceChildren(...snap.players.map((p) => {
+    const li = document.createElement('li');
+    const c = PLAYER_COLORS[p.color];
+    li.innerHTML = `<span class="dot" style="background:${c?.fill ?? 'transparent'}; border-style:${c ? 'solid' : 'dashed'}"></span>`;
+    li.append(document.createTextNode(`${p.name}${p.human ? '' : ' 🤖'}${p.numjug === snap.numjug ? ' (vos)' : ''}`));
+    if (!c) li.append(Object.assign(document.createElement('span'), { className: 'step-note', textContent: ' eligiendo color…' }));
+    return li;
+  }));
+}
+
 function renderColors() {
   const box = $('#colors');
   if (!colorChoices || snap.status !== STATUS.CONNECTED) {
@@ -631,7 +683,7 @@ function renderColors() {
     return;
   }
   box.hidden = false;
-  box.replaceChildren(document.createTextNode('Elegí tu color: '), ...PLAYER_COLORS.map((c, i) => {
+  box.replaceChildren(...PLAYER_COLORS.map((c, i) => {
     const b = document.createElement('button');
     b.className = 'swatch';
     b.style.background = c.fill;
@@ -769,6 +821,15 @@ function wireButtons() {
   $('#exchange').onclick = () => {
     const [a, b, c] = selectedCards;
     if (client.exchange(a, b, c)) selectedCards.clear();
+  };
+  // optional browser notification when it is my turn and the tab is hidden
+  if (!('Notification' in window)) $('#notify-label').hidden = true;
+  $('#notify').checked = attention.enabled;
+  $('#notify').onchange = async () => {
+    $('#notify').checked = await attention.enable($('#notify').checked);
+    if ($('#notify').checked !== true && Notification.permission === 'denied') {
+      toasts.show('El navegador tiene bloqueadas las notificaciones de esta página.', { kind: 'bad' });
+    }
   };
   $('#robot-chat').checked = localStorage.getItem('teg-robot-chat') === '1';
   $('#robot-chat').onchange = () => localStorage.setItem('teg-robot-chat', $('#robot-chat').checked ? '1' : '0');

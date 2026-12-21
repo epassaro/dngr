@@ -226,3 +226,67 @@ export class BoardFx {
     return { attLost, defLost };
   }
 }
+
+/** A big notice centred over the map, for what the game asks of you now. */
+export class Banner {
+  constructor(container) {
+    this.el = document.createElement('div');
+    this.el.className = 'banner';
+    this.el.setAttribute('role', 'status');
+    this.el.hidden = true;
+    container.append(this.el);
+  }
+
+  show(title, subtitle = '', ms = 2600) {
+    this.el.innerHTML = `<div class="banner-title">${title}</div>${subtitle ? `<div class="banner-sub">${subtitle}</div>` : ''}`;
+    this.el.hidden = false;
+    this.el.classList.remove('leaving', 'entering');
+    void this.el.offsetWidth; // restart the animation
+    if (!reducedMotion()) this.el.classList.add('entering');
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => {
+      this.el.classList.add('leaving');
+      this.timer = setTimeout(() => { this.el.hidden = true; }, 450);
+    }, ms);
+  }
+}
+
+/**
+ * When the page is not in view: a marked tab title and, if the player
+ * allowed it, a browser notification.
+ */
+export class Attention {
+  constructor(baseTitle) {
+    this.baseTitle = baseTitle;
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) document.title = this.baseTitle;
+    });
+  }
+
+  get enabled() {
+    return localStorage.getItem('teg-notify') === '1' && 'Notification' in window && Notification.permission === 'granted';
+  }
+
+  /** Ask the browser for permission (must run from a click). */
+  async enable(on) {
+    if (!on) {
+      localStorage.setItem('teg-notify', '0');
+      return false;
+    }
+    if (!('Notification' in window)) return false;
+    const permission = Notification.permission === 'default' ? await Notification.requestPermission() : Notification.permission;
+    localStorage.setItem('teg-notify', permission === 'granted' ? '1' : '0');
+    return permission === 'granted';
+  }
+
+  call(text) {
+    if (!document.hidden) return;
+    document.title = `${text} · ${this.baseTitle}`;
+    if (this.enabled) {
+      try {
+        const n = new Notification(this.baseTitle, { body: text, tag: 'teg-turn', icon: 'assets/pix/teg_icono_64.png' });
+        n.onclick = () => { window.focus(); n.close(); };
+      } catch { /* some browsers only allow notifications from a service worker */ }
+    }
+  }
+}

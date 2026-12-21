@@ -338,3 +338,63 @@ dialog.about a { color: var(--link); }
 
 button.icon { display: inline-grid; place-items: center; padding: .35rem .55rem; color: var(--ink); }
 button.icon.off { color: var(--muted); }
+
+/* ---- lobby card over the map ---- */
+.lobby-overlay {
+  position: absolute; inset: 0; z-index: 6; display: grid; place-items: center;
+  background: rgba(20, 16, 10, .35); padding: 1rem;
+}
+.lobby-card {
+  width: min(100%, 540px); max-height: 100%; overflow-y: auto;
+  background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 14px;
+  padding: 1.1rem 1.3rem; box-shadow: 0 12px 40px #0005;
+}
+.lobby-card h2 { font-size: 1.2rem; text-transform: none; letter-spacing: 0; color: var(--ink); margin: 0 0 .8rem; }
+.lobby-card h3 { font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: .8rem 0 .3rem; }
+.steps { list-style: none; counter-reset: step; margin: 0; padding: 0; display: grid; gap: .75rem; }
+.steps > li { counter-increment: step; position: relative; padding-left: 2.2rem; display: grid; gap: .35rem; }
+.steps > li[hidden] { display: none; }
+.steps > li::before {
+  content: counter(step); position: absolute; left: 0; top: -.05rem;
+  width: 1.55rem; height: 1.55rem; border-radius: 50%; display: grid; place-items: center;
+  background: var(--accent); color: var(--accent-ink); font-weight: 700; font-size: .85rem;
+}
+.steps > li.done::before { content: '✓'; background: var(--good); color: #fff; }
+.steps > li.locked { opacity: .45; }
+.steps > li.locked * { pointer-events: none; }
+.step-title { font-weight: 600; }
+.step-note { font-size: .82rem; color: var(--muted); }
+.step-done { display: inline-flex; gap: .4rem; align-items: center; }
+.steps .colors { margin: 0; }
+.invite-row { display: flex; gap: .4rem; }
+.invite-row input { flex: 1; min-width: 0; font-size: .85rem; }
+#options label { align-items: flex-start; }
+#options input { margin-top: .2rem; }
+#step-start .primary { justify-self: start; padding: .55rem 1.1rem; font-size: 1rem; }
+.lobby-wait { margin: .2rem 0; font-weight: 600; }
+.lobby-players ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .3rem .9rem; }
+.lobby-players li, .step-done { font-size: .9rem; }
+.lobby-players .dot, .step-done .dot {
+  display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 1px solid #0005; vertical-align: -1px; margin-right: .3rem;
+}
+@media (max-width: 860px) {
+  /* the map is small on phones: the lobby takes the screen */
+  .lobby-overlay { position: fixed; z-index: 50; }
+}
+
+/* ---- big notice over the map ---- */
+.banner {
+  position: absolute; left: 50%; top: 42%; z-index: 5; transform: translate(-50%, -50%);
+  pointer-events: none; text-align: center; padding: .9rem 1.8rem; border-radius: 16px;
+  background: color-mix(in srgb, var(--accent) 92%, transparent); color: var(--accent-ink);
+  box-shadow: 0 10px 40px #0005; max-width: 90%;
+}
+.banner-title { font-size: clamp(1.6rem, 4vw, 2.6rem); font-weight: 800; letter-spacing: .01em; line-height: 1.1; }
+.banner-sub { margin-top: .3rem; font-size: clamp(.9rem, 1.6vw, 1.1rem); opacity: .95; }
+.banner.entering { animation: banner-in .45s cubic-bezier(.2, 1.4, .4, 1); }
+.banner.leaving { opacity: 0; transform: translate(-50%, -60%); transition: opacity .4s, transform .4s; }
+@keyframes banner-in {
+  from { opacity: 0; transform: translate(-50%, -50%) scale(.6); }
+  to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) { .banner.entering { animation: none; } }
