@@ -1,0 +1,152 @@
+#!/usr/bin/env python3
+"""Derive a label-free theme from TEG's "TEG" theme.
+
+The country names of that theme are drawn into each country image (with a
+font that looks like italic Comic Sans and some misspellings), and the board
+has a logo with a typo in its bottom-left corner. This script:
+
+- erases the dark lettering from every country image, filling it with the
+  surrounding colour, and records where each name was (centre and angle) so
+  the page can write the names itself, with its own font and spelling;
+- covers the logo with the mirrored bottom-right corner of the board;
+- writes a teg_theme.xml with the same geometry plus label_x/label_y/
+  label_angle per country.
+
+usage: clean-theme.py SOURCE_THEME_DIR OUTPUT_DIR
+Needs Pillow. The output is committed, so this only runs when it changes.
+"""
+import math
+import os
+import re
+import shutil
+import sys
+
+from PIL import Image, ImageDraw, ImageFilter, ImageOps
+
+TEXT_DROP = 38      # how much darker than the fill a pixel must be to be text
+HALO_DROP = 6       # antialiased border of the letters
+EDGE_KEEP = 2       # pixels near the outline are never treated as text
+
+
+def luminance(p):
+    r, g, b = p[:3]
+    return 0.299 * r + 0.587 * g + 0.114 * b
+
+
+def neighbours(x, y, w, h):
+    for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, -1), (1, -1), (-1, 1)):
+        nx, ny = x + dx, y + dy
+        if 0 <= nx < w and 0 <= ny < h:
+            yield nx, ny
+
+
+def clean_country(path_in, path_out):
+    im = Image.open(path_in).convert('RGBA')
+    w, h = im.size
+    px = im.load()
+    opaque = {(x, y) for y in range(h) for x in range(w) if px[x, y][3] > 200}
+    if not opaque:
+        shutil.copy(path_in, path_out)
+        return None
+
+    # pixels close to the outline keep their colour (shading of the border)
+    edge = set()
+    for (x, y) in opaque:
+        for nx, ny in neighbours(x, y, w, h):
+            if (nx, ny) not in opaque:
+                edge.add((x, y))
+                break
+    for _ in range(EDGE_KEEP - 1):
+        edge |= {(nx, ny) for (x, y) in edge for nx, ny in neighbours(x, y, w, h) if (nx, ny) in opaque}
+
+    lums = sorted(luminance(px[p]) for p in opaque)
+    fill = lums[len(lums) // 2]
+    text = {p for p in opaque - edge if luminance(px[p]) < fill - TEXT_DROP}
+    # grow into the antialiased halo of the letters
+    for _ in range(2):
+        text |= {(nx, ny) for (x, y) in text for nx, ny in neighbours(x, y, w, h)
+                 if (nx, ny) in opaque and (nx, ny) not in edge and luminance(px[nx, ny]) < fill - HALO_DROP}
+
+    label = None
+    if len(text) > 8:
+        # centre and orientation of the lettering (principal axis)
+        n = len(text)
+        cx = sum(x for x, _ in text) / n
+        cy = sum(y for _, y in text) / n
+        sxx = sum((x - cx) ** 2 for x, _ in text) / n
+        syy = sum((y - cy) ** 2 for _, y in text) / n
+        sxy = sum((x - cx) * (y - cy) for x, y in text) / n
+        angle = math.degrees(0.5 * math.atan2(2 * sxy, sxx - syy))
+        label = (round(cx, 1), round(cy, 1), round(angle, 1))
+
+    # fill the letters from their border inwards with the average of known pixels
+    known = opaque - text
+    todo = set(text)
+    while todo:
+        ring = []
+        for (x, y) in todo:
+            around = [px[n] for n in neighbours(x, y, w, h) if n in known]
+            if len(around) >= 2:
+                ring.append(((x, y), tuple(sum(c[i] for c in around) // len(around) for i in range(4))))
+        if not ring:  # isolated pixels: use the fill colour
+            ring = [(p, px[next(iter(known))]) for p in todo]
+        for p, colour in ring:
+            px[p] = colour
+            known.add(p)
+            todo.discard(p)
+
+    # soften the filled area a little so it blends with the paper texture
+    soft = im.filter(ImageFilter.GaussianBlur(0.8))
+    mask = Image.new('L', (w, h), 0)
+    mp = mask.load()
+    for p in text:
+        mp[p] = 255
+    mask = mask.filter(ImageFilter.MaxFilter(3))
+    im = Image.composite(soft, im, mask)
+    im.save(path_out, optimize=True)
+    return label
+
+
+def clean_board(path_in, path_out):
+    """Cover the logo of the bottom-left corner with the mirrored opposite corner."""
+    board = Image.open(path_in).convert('RGBA')
+    w, h = board.size
+    mirrored = ImageOps.mirror(board)
+    # below the dashed oval line, where the logo is (coordinates of the 860x520 board)
+    poly = [(10, 463), (60, 466), (80, 478), (100, 489), (120, 496), (140, 502), (152, 505), (152, 512), (10, 512)]
+    mask = Image.new('L', (w, h), 0)
+    ImageDraw.Draw(mask).polygon(poly, fill=255)
+    mask = mask.filter(ImageFilter.GaussianBlur(1.5))
+    Image.composite(mirrored, board, mask).save(path_out, optimize=True)
+
+
+def main():
+    src, out = sys.argv[1], sys.argv[2]
+    os.makedirs(out, exist_ok=True)
+    xml = open(os.path.join(src, 'teg_theme.xml'), encoding='utf-8').read()
+
+    def country(match):
+        tag = match.group(0)
+        name = re.search(r'file="([^"]+)"', tag).group(1)
+        label = clean_country(os.path.join(src, name), os.path.join(out, name))
+        if label:
+            x, y, a = label
+            tag = tag.replace('file=', f'label_x="{x}" label_y="{y}" label_angle="{a}" file=', 1)
+        return tag
+
+    xml = re.sub(r'<country\b[^>]*>', country, xml)
+    board = re.search(r'<map\b[^>]*file="([^"]+)"', xml).group(1)
+    clean_board(os.path.join(src, board), os.path.join(out, board))
+
+    # everything else (dice, cards, toolbar…) is copied as is
+    for f in os.listdir(src):
+        dst = os.path.join(out, f)
+        if not os.path.exists(dst) and not re.search(r'\.(c|txt|am|in|build|xml)$', f):
+            shutil.copy(os.path.join(src, f), dst)
+    with open(os.path.join(out, 'teg_theme.xml'), 'w', encoding='utf-8') as f:
+        f.write(xml)
+    print(f'theme written to {out}')
+
+
+if __name__ == '__main__':
+    main()

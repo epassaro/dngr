@@ -11,9 +11,11 @@ const out = join(web, 'public', 'assets');
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 
-const themes = ['TEG', 'm2', 'teg_classic'];
-for (const theme of themes) {
-  const src = join(teg, 'themes', theme);
+// "ilustrado" is derived from TEG's "TEG" theme by scripts/clean-theme.py
+// (lettering and logo removed); it lives in web/themes.
+const themes = [['m2', join(teg, 'themes', 'm2')], ['teg_classic', join(teg, 'themes', 'teg_classic')],
+  ['ilustrado', join(web, 'themes', 'ilustrado')]];
+for (const [theme, src] of themes) {
   const keep = (f) => !/\.(c|txt|am|in|build)$/.test(f) && !f.startsWith('Makefile');
   for (const f of readdirSync(src).filter(keep)) {
     cpSync(join(src, f), join(out, 'themes', theme, f));

@@ -42,6 +42,11 @@ export async function loadTheme(base) {
         y: num(cont, 'pos_y') + num(c, 'pos_y'),
         armyX: num(c, 'army_x'),
         armyY: num(c, 'army_y'),
+        // themes made by web/scripts/clean-theme.py have no lettering in the
+        // images and say where to write the name instead
+        label: c.hasAttribute('label_x')
+          ? { x: num(c, 'label_x'), y: num(c, 'label_y'), angle: num(c, 'label_angle') }
+          : null,
       });
     }
   }
@@ -70,6 +75,18 @@ export class BoardView extends EventTarget {
     container.append(this.stage);
     this.items = [];
     this.hover = -1;
+    // user zoom on top of the fit-to-container scale, and the pan offset
+    this.zoom = 1;
+    this.pan = { x: 0, y: 0 };
+    this.touches = new Map();
+    this.resetButton = document.createElement('button');
+    this.resetButton.className = 'zoom-reset';
+    this.resetButton.textContent = '⤢';
+    this.resetButton.title = 'Ver el mapa completo';
+    this.resetButton.hidden = true;
+    this.resetButton.onclick = () => this.#setZoom(1, null);
+    container.append(this.resetButton);
+    this.#wireZoom();
     new ResizeObserver(() => this.#fit()).observe(container);
   }
 
@@ -115,13 +132,34 @@ export class BoardView extends EventTarget {
       ctx.drawImage(img, 0, 0);
       const alpha = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
 
-      this.items.push({ id, el, army, x: c.x, y: c.y, w: img.naturalWidth, h: img.naturalHeight, alpha });
+      let label = null;
+      if (c.label) {
+        label = document.createElement('div');
+        label.className = 'label';
+        // read bottom to top rather than upside down
+        const angle = c.label.angle > 80 ? c.label.angle - 180 : c.label.angle;
+        label.style.left = `${c.x + c.label.x}px`;
+        label.style.top = `${c.y + c.label.y}px`;
+        label.style.transform = `translate(-50%, -50%) rotate(${angle}deg)`;
+        label.textContent = c.name;
+      }
+
+      this.items.push({ id, el, army, label, x: c.x, y: c.y, w: img.naturalWidth, h: img.naturalHeight, alpha });
     });
-    this.stage.append(...this.items.map((i) => i.el), ...this.items.map((i) => i.army));
+    this.stage.append(
+      ...this.items.map((i) => i.el),
+      ...this.items.filter((i) => i.label).map((i) => i.label),
+      ...this.items.map((i) => i.army),
+    );
+    if (this.names) this.setNames(this.names);
 
     this.stage.onpointermove = (e) => this.#setHover(this.#hit(e));
     this.stage.onpointerleave = () => this.#setHover(-1);
     this.stage.onclick = (e) => {
+      if (this.dragged) {
+        this.dragged = false; // the gesture was a pan or a pinch, not a tap
+        return;
+      }
       if (this.longPressed) {
         this.longPressed = false; // the press already acted as a right click
         return;
@@ -149,9 +187,15 @@ export class BoardView extends EventTarget {
     this.#fit();
   }
 
+  /** Country names in the player's language (from the game engine). */
+  setNames(names) {
+    this.names = names;
+    for (const it of this.items) if (it.label) it.label.textContent = names[it.id] ?? '';
+  }
+
   countryName(id) {
     if (id < 0) return 'país oculto'; // fog of war
-    return this.theme?.countries[id]?.name ?? `#${id}`;
+    return this.names?.[id] ?? this.theme?.countries[id]?.name ?? `#${id}`;
   }
 
   /** Redraw owners, armies and highlights from a client snapshot. */
@@ -177,11 +221,102 @@ export class BoardView extends EventTarget {
     if (!this.width) return;
     const cw = this.container.clientWidth;
     const ch = this.container.clientHeight;
-    const scale = Math.min(cw / this.width, ch / this.height);
+    const base = Math.min(cw / this.width, ch / this.height);
+    const scale = base * this.zoom;
     this.scale = scale;
-    const dx = (cw - this.width * scale) / 2;
-    const dy = (ch - this.height * scale) / 2;
-    this.stage.style.transform = `translate(${dx}px, ${dy}px) scale(${scale})`;
+    // keep the board covering the view when zoomed in
+    const w = this.width * scale;
+    const h = this.height * scale;
+    const clamp = (v, size, view) => (size <= view ? (view - size) / 2 : Math.min(0, Math.max(view - size, v)));
+    const x = clamp((cw - w) / 2 + this.pan.x, w, cw);
+    const y = clamp((ch - h) / 2 + this.pan.y, h, ch);
+    this.pan.x = x - (cw - w) / 2;
+    this.pan.y = y - (ch - h) / 2;
+    this.stage.style.transform = `translate(${x}px, ${y}px) scale(${scale})`;
+    this.resetButton.hidden = this.zoom <= 1.01;
+    // zoomed in, one finger pans the map; otherwise it scrolls the page
+    this.container.style.touchAction = this.zoom > 1.01 ? 'none' : 'pan-y';
+  }
+
+  /** Zoom to \p zoom keeping the container point \p at (or the centre) still. */
+  #setZoom(zoom, at) {
+    const z = Math.min(4, Math.max(1, zoom));
+    if (at && z !== this.zoom) {
+      const cw = this.container.clientWidth;
+      const ch = this.container.clientHeight;
+      // the point under \p at, relative to the centre of the view, scales with the zoom
+      const cx = at.x - cw / 2 - this.pan.x;
+      const cy = at.y - ch / 2 - this.pan.y;
+      const k = z / this.zoom;
+      this.pan.x -= cx * (k - 1);
+      this.pan.y -= cy * (k - 1);
+    }
+    if (z === 1) this.pan = { x: 0, y: 0 };
+    this.zoom = z;
+    this.#fit();
+  }
+
+  #wireZoom() {
+    const c = this.container;
+    const local = (e) => {
+      const r = c.getBoundingClientRect();
+      return { x: e.clientX - r.left, y: e.clientY - r.top };
+    };
+    // mouse wheel / touchpad
+    c.addEventListener('wheel', (e) => {
+      if (!this.width) return;
+      e.preventDefault();
+      this.#setZoom(this.zoom * Math.exp(-e.deltaY * 0.0015), local(e));
+    }, { passive: false });
+    // fingers: two pinch and pan, one pans when zoomed in
+    c.addEventListener('pointerdown', (e) => {
+      if (e.pointerType !== 'touch') return;
+      this.touches.set(e.pointerId, local(e));
+      this.gestureStart = null;
+    });
+    c.addEventListener('pointermove', (e) => {
+      if (e.pointerType !== 'touch' || !this.touches.has(e.pointerId)) return;
+      const before = [...this.touches.values()];
+      const prev = this.touches.get(e.pointerId);
+      const now = local(e);
+      this.touches.set(e.pointerId, now);
+      if (this.touches.size >= 2) {
+        const [a, b] = [...this.touches.values()];
+        const [pa, pb] = before.length >= 2 ? before : [a, b];
+        const dist = Math.hypot(a.x - b.x, a.y - b.y);
+        const prevDist = Math.hypot(pa.x - pb.x, pa.y - pb.y) || dist;
+        const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+        const prevMid = { x: (pa.x + pb.x) / 2, y: (pa.y + pb.y) / 2 };
+        this.pan.x += mid.x - prevMid.x;
+        this.pan.y += mid.y - prevMid.y;
+        this.#setZoom(this.zoom * (dist / prevDist), mid);
+        this.#gesture();
+      } else if (this.zoom > 1.01) {
+        const moved = Math.hypot(now.x - prev.x, now.y - prev.y);
+        this.gestureStart ??= prev;
+        if (this.dragged || Math.hypot(now.x - this.gestureStart.x, now.y - this.gestureStart.y) > 8) {
+          this.pan.x += now.x - prev.x;
+          this.pan.y += now.y - prev.y;
+          if (moved) this.#fit();
+          this.#gesture();
+        }
+      }
+    });
+    const end = (e) => {
+      this.touches.delete(e.pointerId);
+      if (this.touches.size === 0) {
+        // the click that follows a pan or pinch is not a tap on a country
+        setTimeout(() => { this.dragged = false; }, 50);
+      }
+    };
+    c.addEventListener('pointerup', end);
+    c.addEventListener('pointercancel', end);
+  }
+
+  // a pan or pinch is under way: no tap, no long press
+  #gesture() {
+    this.dragged = true;
+    clearTimeout(this.pressTimer);
   }
 
   #hit(e) {
