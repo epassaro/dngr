@@ -355,9 +355,9 @@ TEG_STATUS clitok_dados(ClientState& state, char *str)
 
 	/* src and dst country can be -1 */
 
-	p >> Limited{state.game.dados_srccountry, 0, COUNTRIES_CANT-1, -1}
+	p >> Limited{state.game.dados_srccountry, -1, COUNTRIES_CANT-1, -1}
 	  >> state.game.dados_src[0] >> state.game.dados_src[1] >> state.game.dados_src[2]
-	  >> Limited{state.game.dados_dstcountry, 0, COUNTRIES_CANT-1, -1}
+	  >> Limited{state.game.dados_dstcountry, -1, COUNTRIES_CANT-1, -1}
 	  >> state.game.dados_dst[0] >> state.game.dados_dst[1] >> state.game.dados_dst[2];
 
 	if(!p.finished()) {
