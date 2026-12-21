@@ -1,0 +1,44 @@
+#!/bin/bash
+
+set -euo pipefail
+
+MYSELF="$(readlink -m "$0")"
+
+HERE="${MYSELF%/*}"
+
+function filter_sources() {
+    grep -E '\.[ch](pp)?$'
+}
+
+function get_changed_files() {
+    {
+        git diff --name-only --diff-filter=d
+        git diff --cached --name-only --diff-filter=d
+        git ls-files --others --exclude-standard
+    } | sort -u | filter_sources
+}
+
+function get_head_files() {
+    git ls-tree -r @ | cut -d\	 -f2 | filter_sources
+}
+
+case "${1:-}" in
+    --changed|-c)
+        readarray -t FILES <<<"$(get_changed_files)"
+    ;;
+
+    --head|-h)
+        readarray -t FILES <<<"$(get_head_files)"
+    ;;
+
+    *)
+        FILES=("$@")
+    ;;
+esac
+
+if [ "${#FILES[@]}" -eq 0 ] || [ -z "${FILES[0]:-}" ]; then
+    echo "No source files to format."
+    exit 0
+fi
+
+astyle --options="$HERE"/../.astylerc --suffix=none "${FILES[@]}"

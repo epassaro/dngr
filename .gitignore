@@ -1,0 +1,4 @@
+/.emsdk/
+/build/
+node_modules/
+/web/dist/
