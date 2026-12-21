@@ -325,7 +325,6 @@ button.danger:hover:not(:disabled) { border-color: var(--danger); }
 .edge-label {
   position: absolute; transform: translate(-50%, -50%); pointer-events: none; white-space: nowrap;
   font: 600 7px/1 system-ui, sans-serif; letter-spacing: .03em; color: #4b5a55;
-  text-shadow: 0 0 2px #fff, 0 0 2px #fff;
 }
 .end-row { margin-top: .8rem; padding-top: .6rem; border-top: 1px solid var(--line); }
 button.danger-fill { background: #c0392b; color: #fff; border-color: #c0392b; }
@@ -336,7 +335,6 @@ button.link { border: 0; background: none; padding: 0; color: var(--link); text-
 
 .log a.invite { word-break: break-all; color: var(--link); font-weight: 600; }
 .log a.invite[data-copied]::after { content: ' ' attr(data-copied); color: var(--good); font-weight: 400; }
-.stage .label.outside { text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff; opacity: 1; }
 
 dialog.about { max-width: 560px; max-height: 85vh; overflow-y: auto; }
 dialog.about h2 { font-size: 1.15rem; text-transform: none; letter-spacing: 0; color: var(--ink); }
