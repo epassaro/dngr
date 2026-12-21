@@ -34,6 +34,7 @@
       <span id="phase" class="phase"></span>
       <span class="spacer"></span>
       <button id="share" class="ghost" hidden>Copiar link de invitación</button>
+      <button id="mute" class="ghost" title="Sonido">🔊</button>
       <select id="theme" title="Tema del mapa">
         <option value="TEG">Tema TEG</option>
         <option value="m2">Tema M2</option>
@@ -48,6 +49,14 @@
         <section class="panel">
           <h2>Jugadores</h2>
           <ul id="players" class="players"></ul>
+          <label class="inline small robot-speed" id="robot-speed-label">Velocidad de los robots
+            <select id="robot-speed">
+              <option value="2500">Lenta</option>
+              <option value="1400">Normal</option>
+              <option value="500">Rápida</option>
+              <option value="0">Instantánea</option>
+            </select>
+          </label>
         </section>
 
         <section id="lobby" class="panel" hidden>

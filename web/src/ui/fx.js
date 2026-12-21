@@ -1,0 +1,228 @@
+// Feedback for what happens in the game: sounds, toasts and effects on the
+// board. Each game event triggers the three together (see main.js).
+//
+// Sounds are synthesized with Web Audio: no files, no licenses.
+
+const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+export class Sound {
+  constructor() {
+    this.muted = localStorage.getItem('teg-muted') === '1';
+    this.ctx = null;
+  }
+
+  setMuted(muted) {
+    this.muted = muted;
+    localStorage.setItem('teg-muted', muted ? '1' : '0');
+  }
+
+  // Browsers only allow audio after a user gesture: create the context lazily.
+  #audio() {
+    if (this.muted) return null;
+    if (!this.ctx) {
+      try {
+        this.ctx = new AudioContext();
+      } catch {
+        return null;
+      }
+    }
+    if (this.ctx.state === 'suspended') this.ctx.resume();
+    return this.ctx;
+  }
+
+  #tone(freq, { at = 0, dur = 0.12, type = 'sine', gain = 0.15, slide = 0 } = {}) {
+    const ctx = this.#audio();
+    if (!ctx) return;
+    const t = ctx.currentTime + at;
+    const osc = ctx.createOscillator();
+    const amp = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, t);
+    if (slide) osc.frequency.exponentialRampToValueAtTime(freq * slide, t + dur);
+    amp.gain.setValueAtTime(0.0001, t);
+    amp.gain.exponentialRampToValueAtTime(gain, t + 0.01);
+    amp.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    osc.connect(amp).connect(ctx.destination);
+    osc.start(t);
+    osc.stop(t + dur + 0.02);
+  }
+
+  #noise({ at = 0, dur = 0.05, gain = 0.2, freq = 1800 } = {}) {
+    const ctx = this.#audio();
+    if (!ctx) return;
+    const t = ctx.currentTime + at;
+    const buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * dur), ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length);
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.value = freq;
+    const amp = ctx.createGain();
+    amp.gain.value = gain;
+    src.connect(filter).connect(amp).connect(ctx.destination);
+    src.start(t);
+  }
+
+  /** One army placed (pitch rises a little with the count). */
+  place(n = 0) { this.#tone(520 + Math.min(n, 12) * 25, { dur: 0.07, type: 'triangle', gain: 0.12 }); }
+  /** One army removed. */
+  unplace() { this.#tone(420, { dur: 0.07, type: 'triangle', gain: 0.1, slide: 0.8 }); }
+  /** Dice rattling. */
+  dice() {
+    for (let i = 0; i < 5; i++) this.#noise({ at: i * 0.045 + Math.random() * 0.02, dur: 0.04, freq: 1500 + Math.random() * 1500 });
+  }
+  /** Outcome of one roll: attacker won (good) or lost (bad), from the listener's side. */
+  outcome(good) {
+    if (good) this.#tone(660, { at: 0.25, dur: 0.12, type: 'square', gain: 0.06 });
+    else this.#tone(220, { at: 0.25, dur: 0.18, type: 'sawtooth', gain: 0.06, slide: 0.7 });
+  }
+  /** A country changed hands. */
+  conquest(mine) {
+    const notes = mine ? [523, 659, 784, 1047] : [392, 330];
+    notes.forEach((f, i) => this.#tone(f, { at: 0.3 + i * 0.09, dur: 0.16, type: 'triangle', gain: 0.12 }));
+  }
+  /** It is my turn. */
+  myTurn() { [440, 660].forEach((f, i) => this.#tone(f, { at: i * 0.12, dur: 0.15, gain: 0.12 })); }
+  /** Something noteworthy (card, exchange…). */
+  chime() { this.#tone(880, { dur: 0.25, gain: 0.08 }); }
+}
+
+/** Short messages over the map; they stack, fade away and can be closed. */
+export class Toasts {
+  constructor(container) {
+    this.box = document.createElement('div');
+    this.box.className = 'toasts';
+    this.box.setAttribute('aria-live', 'polite');
+    container.append(this.box);
+  }
+
+  show(html, { kind = 'info', ms = 3500 } = {}) {
+    const el = document.createElement('div');
+    el.className = `toast ${kind}`;
+    el.innerHTML = html;
+    const close = document.createElement('button');
+    close.className = 'toast-close';
+    close.setAttribute('aria-label', 'Cerrar');
+    close.textContent = '×';
+    close.onclick = () => el.remove();
+    el.append(close);
+    this.box.append(el);
+    while (this.box.children.length > 4) this.box.firstChild.remove();
+    setTimeout(() => {
+      el.classList.add('leaving');
+      setTimeout(() => el.remove(), 400);
+    }, ms);
+    return el;
+  }
+}
+
+/** Effects anchored to countries on the board. */
+export class BoardFx {
+  constructor(board) {
+    this.board = board;
+    this.popup = null;
+    this.popupTimer = null;
+  }
+
+  /** Centre of a country's army marker, in the map container's coordinates. */
+  anchor(id) {
+    const item = this.board.items[id];
+    if (!item) return null;
+    const a = item.army.getBoundingClientRect();
+    const c = this.board.container.getBoundingClientRect();
+    return { x: a.left + a.width / 2 - c.left, y: a.top + a.height / 2 - c.top };
+  }
+
+  /** Make an army marker jump, with a floating "+n" / "−n". */
+  bump(id, delta) {
+    const item = this.board.items[id];
+    if (!item) return;
+    if (!reducedMotion()) {
+      item.army.classList.remove('bump');
+      void item.army.offsetWidth; // restart the animation
+      item.army.classList.add('bump');
+    }
+    if (!delta) return;
+    const p = this.anchor(id);
+    if (!p) return;
+    const el = document.createElement('div');
+    el.className = `float ${delta > 0 ? 'up' : 'down'}`;
+    el.textContent = delta > 0 ? `+${delta}` : `−${-delta}`;
+    el.style.left = `${p.x}px`;
+    el.style.top = `${p.y}px`;
+    this.board.container.append(el);
+    setTimeout(() => el.remove(), 1100);
+  }
+
+  /** A country changed owner. */
+  flash(id) {
+    const item = this.board.items[id];
+    if (!item || reducedMotion()) return;
+    item.el.classList.remove('conquered');
+    void item.el.offsetWidth;
+    item.el.classList.add('conquered');
+    item.army.classList.remove('bump');
+    void item.army.offsetWidth;
+    item.army.classList.add('bump');
+  }
+
+  /** Mark the countries of the attack in progress. */
+  fighting(src, dst) {
+    for (const it of this.board.items) it.el.classList.remove('fight-src', 'fight-dst');
+    if (src >= 0) this.board.items[src]?.el.classList.add('fight-src');
+    if (dst >= 0) this.board.items[dst]?.el.classList.add('fight-dst');
+    clearTimeout(this.fightTimer);
+    this.fightTimer = setTimeout(() => this.fighting(-1, -1), 3000);
+  }
+
+  /**
+   * Popup between the two countries of a combat with both rolls and the
+   * losses. A new combat replaces the previous popup.
+   */
+  combat({ src, dst, srcDice, dstDice, attacker, defender }) {
+    const a = src >= 0 ? this.anchor(src) : null;
+    const b = dst >= 0 ? this.anchor(dst) : null;
+    const at = a && b ? { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } : a ?? b;
+    if (!at) return null;
+
+    const att = srcDice.filter((n) => n > 0);
+    const def = dstDice.filter((n) => n > 0);
+    let attLost = 0;
+    let defLost = 0;
+    for (let i = 0; i < Math.min(att.length, def.length); i++) {
+      if (att[i] > def[i]) defLost++;
+      else attLost++; // ties go to the defender
+    }
+
+    const row = (side, values, lost, cls) => {
+      const dice = values.map((v) => `<span class="die ${cls}">${v}</span>`).join('');
+      return `<div class="combat-row">
+        <span class="who" style="--c:${side.color}">${side.country}</span>
+        <span class="dice-faces">${dice}</span>
+        <span class="lost">${lost ? `−${lost}` : '✓'}</span>
+      </div>`;
+    };
+
+    this.popup?.remove();
+    const el = document.createElement('div');
+    el.className = 'combat';
+    el.innerHTML = row(attacker, att, attLost, 'atk') + row(defender, def, defLost, 'def');
+    this.board.container.append(el);
+    // keep it inside the map
+    const c = this.board.container.getBoundingClientRect();
+    const w = el.offsetWidth;
+    const h = el.offsetHeight;
+    el.style.left = `${Math.max(4, Math.min(c.width - w - 4, at.x - w / 2))}px`;
+    el.style.top = `${Math.max(4, Math.min(c.height - h - 4, at.y - h - 14))}px`;
+    if (!reducedMotion()) el.classList.add('rolling');
+    this.popup = el;
+    clearTimeout(this.popupTimer);
+    this.popupTimer = setTimeout(() => {
+      el.classList.add('leaving');
+      setTimeout(() => el.remove(), 400);
+    }, 2800);
+    return { attLost, defLost };
+  }
+}

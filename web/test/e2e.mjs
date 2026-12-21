@@ -33,6 +33,8 @@ const done = {};
 const count = (what) => { done[what] = (done[what] ?? 0) + 1; };
 
 await page.goto(URL, { waitUntil: 'networkidle0' });
+// robots at full speed: the test does not need to watch them
+await page.evaluate(() => localStorage.setItem('teg-robot-speed', '0'));
 await page.type('#name', 'Tester');
 await page.click('#create');
 await page.waitForSelector('#colors .swatch:not([disabled])', { timeout: 20000 });

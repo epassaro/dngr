@@ -3,6 +3,7 @@
 import { TegClient, STATUS } from './engine/client.js';
 import { TegHost } from './engine/host.js';
 import { hostRoom, joinGame, newRoomId } from './net/room.js';
+import { BoardFx, Sound, Toasts } from './ui/fx.js';
 import { BoardView, loadTheme, PLAYER_COLORS } from './ui/map.js';
 
 const $ = (sel) => document.querySelector(sel);
@@ -80,7 +81,11 @@ async function startAsHost(id, name) {
   const [createTegServer, createTegRobot, createTegClient] = await Promise.all(
     ['teg-server', 'teg-robot', 'teg-client'].map(wasm),
   );
-  const host = await TegHost.create({ createTegServer, createTegRobot }, { log: console.debug, lang: LANG });
+  const host = await TegHost.create({ createTegServer, createTegRobot }, {
+    log: console.debug,
+    lang: LANG,
+    robotDelayMs: () => Number(localStorage.getItem('teg-robot-speed') ?? 1400),
+  });
   const client = await TegClient.create(createTegClient, { log: console.debug, lang: LANG });
 
   const net = hostRoom(id, {
@@ -143,6 +148,11 @@ let colorChoices = null;
 let selectedCards = new Set();
 let lastDice = '';
 let winnerNum = -1;
+let sound;
+let toasts;
+let fx;
+/** Owner and armies of each country at the previous render, to animate changes. */
+let previous = null;
 
 const PHASES = {
   [STATUS.DISCONNECTED]: 'Desconectado',
@@ -176,6 +186,13 @@ async function showGame(c, { host }) {
   $('#game').hidden = false;
 
   board = new BoardView($('#map'));
+  sound = new Sound();
+  toasts = new Toasts($('#map'));
+  fx = new BoardFx(board);
+  const mute = $('#mute');
+  const showMute = () => { mute.textContent = sound.muted ? '🔇' : '🔊'; mute.title = sound.muted ? 'Activar sonido' : 'Silenciar'; };
+  showMute();
+  mute.onclick = () => { sound.setMuted(!sound.muted); showMute(); };
   const theme = localStorage.getItem('teg-theme') ?? 'TEG';
   $('#theme').value = theme;
   await setTheme(theme);
@@ -183,7 +200,11 @@ async function showGame(c, { host }) {
 
   // Placing armies changes the state without any event from the engine: redraw.
   board.addEventListener('country', (e) => {
+    const before = client.snapshot().placing.total;
     client.clickCountry(e.country, e.primary);
+    const after = client.snapshot().placing.total;
+    if (after > before) sound.place(after);
+    else if (after < before) sound.unplace();
     scheduleRender();
   });
   board.addEventListener('enter', (e) => client.hoverCountry(e.country, true));
@@ -191,6 +212,11 @@ async function showGame(c, { host }) {
 
   client.addEventListener('gui', onGui);
   wireButtons();
+  // Only the host runs the robots, so only the host chooses their pace;
+  // it can be changed in the middle of a game too.
+  $('#robot-speed-label').hidden = !host;
+  $('#robot-speed').value = localStorage.getItem('teg-robot-speed') ?? '1400';
+  $('#robot-speed').onchange = () => localStorage.setItem('teg-robot-speed', $('#robot-speed').value);
   // Handle for the end-to-end tests (web/test/e2e.mjs); only in development.
   if (import.meta.env.DEV) window.__teg = { client, board, host };
   scheduleRender();
@@ -241,8 +267,26 @@ function onGui(e) {
       $('#mission').textContent = client.missionText();
       $('#mission-panel').hidden = false;
       break;
-    case 'turn':
-      log(a.numjug === client.snapshot().numjug ? 'Es tu turno.' : `Turno de ${nameOf(a.numjug)}.`, 'system');
+    case 'turn': {
+      const mine = a.numjug === client.snapshot().numjug;
+      log(mine ? 'Es tu turno.' : `Turno de ${nameOf(a.numjug)}.`, 'system');
+      if (mine) {
+        toasts.show('<b>¡Es tu turno!</b> Atacá, reagrupá o terminá el turno.', { kind: 'me', ms: 4000 });
+        sound.myTurn();
+      } else {
+        toasts.show(`Turno de ${who(a.numjug)}`, { ms: 2200 });
+      }
+      break;
+    }
+    case 'placeArmies':
+      toasts.show(`<b>Colocá ${a.count} ejércitos</b> en tus países.`, { kind: 'me', ms: 4000 });
+      sound.myTurn();
+      break;
+    case 'attack':
+      fx.fighting(a.src, a.dst);
+      break;
+    case 'dice':
+      showCombat();
       break;
     case 'moveAfterConquest':
       askCount(`Conquistaste ${countryName(a.dst)}. ¿Cuántos ejércitos más pasás desde ${countryName(a.src)}?`,
@@ -254,12 +298,17 @@ function onGui(e) {
       break;
     case 'card':
       log(`Recibiste la tarjeta de ${countryName(a.country)}.`, 'system');
+      toasts.show(`🃏 Recibiste la tarjeta de <b>${escape(countryName(a.country))}</b>.`, { kind: 'me' });
+      sound.chime();
       break;
     case 'exchange':
       log(`Canje: recibís ${a.armies} ejércitos.`, 'system');
+      toasts.show(`🃏 Canjeaste 3 tarjetas por <b>${a.armies} ejércitos</b>.`, { kind: 'me' });
+      sound.chime();
       break;
     case 'lost':
       log(`${nameOf(a.numjug)} perdió.`, 'system');
+      toasts.show(`☠️ ${who(a.numjug)} quedó eliminado.`, { kind: 'bad', ms: 5000 });
       break;
     case 'surrender':
       log(`${nameOf(a.numjug)} se rindió.`, 'system');
@@ -283,6 +332,60 @@ function onGui(e) {
   scheduleRender();
 }
 
+const escape = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+/** A player's name in their colour, for toasts. */
+function who(numjug) {
+  const p = playerByNum(numjug);
+  const color = PLAYER_COLORS[p?.color]?.fill ?? '#888';
+  return `<b class="pl" style="--c:${color}">${escape(p?.name ?? `jugador ${numjug}`)}</b>`;
+}
+
+function showCombat() {
+  const s = client.snapshot();
+  const d = s.dice;
+  const side = (country) => {
+    const owner = playerByNum(s.countries[country]?.owner);
+    return { country: countryName(country), color: PLAYER_COLORS[owner?.color]?.fill ?? '#888' };
+  };
+  fx.fighting(d.src, d.dst);
+  const result = fx.combat({
+    src: d.src, dst: d.dst, srcDice: d.srcDice, dstDice: d.dstDice,
+    attacker: side(d.src), defender: side(d.dst),
+  });
+  sound.dice();
+  if (!result) return;
+  // from the listener's side: good if my side lost less
+  const iAttack = s.countries[d.src]?.owner === s.numjug;
+  const iDefend = s.countries[d.dst]?.owner === s.numjug;
+  if (iAttack) sound.outcome(result.defLost >= result.attLost);
+  else if (iDefend) sound.outcome(result.attLost > result.defLost);
+}
+
+/** Animate what changed on the board since the previous render. */
+function animateChanges(s) {
+  const now = s.countries.map((c) => ({ owner: c.owner, armies: c.armies }));
+  const before = previous;
+  previous = now;
+  if (!before || s.status < STATUS.START) return;
+  const changedOwners = now.filter((c, i) => c.owner !== before[i].owner && before[i].owner >= 0 && c.owner >= 0);
+  // a whole new map (start, reconnection): no fireworks
+  if (changedOwners.length > 6) return;
+  now.forEach((c, i) => {
+    const was = before[i];
+    if (was.owner >= 0 && c.owner >= 0 && c.owner !== was.owner) {
+      fx.flash(i);
+      const name = escape(countryName(i));
+      if (c.owner === s.numjug) toasts.show(`🚩 ¡Conquistaste <b>${name}</b>!`, { kind: 'good' });
+      else if (was.owner === s.numjug) toasts.show(`${who(c.owner)} te conquistó <b>${name}</b>.`, { kind: 'bad' });
+      else toasts.show(`${who(c.owner)} conquistó <b>${name}</b>.`);
+      sound.conquest(c.owner === s.numjug);
+    } else if (c.armies !== was.armies && c.armies >= 0 && was.armies >= 0) {
+      fx.bump(i, c.armies - was.armies);
+    }
+  });
+}
+
 // ------------------------------------------------------------- rendering --
 
 let renderQueued = false;
@@ -302,6 +405,7 @@ function render() {
   const myTurn = snap.whosTurn === snap.numjug;
 
   board.render(snap);
+  animateChanges(snap);
 
   // Phase line
   let phase = PHASES[s] ?? '';
@@ -429,13 +533,12 @@ function renderDice() {
   // with fog of war one of the two countries may be hidden (-1), not both
   if ((d.src < 0 && d.dst < 0) || d.srcDice[0] === 0 || key === lastDice) return;
   lastDice = key;
-  const faces = board.themeAssets.dice;
   const row = (label, values, cls) => {
     const div = document.createElement('div');
     div.className = `dice-row ${cls}`;
     div.append(Object.assign(document.createElement('span'), { textContent: label }));
     for (const v of values.filter((n) => n > 0)) {
-      div.append(Object.assign(document.createElement('img'), { src: faces[v - 1], alt: String(v) }));
+      div.append(Object.assign(document.createElement('span'), { className: `die ${cls}`, textContent: String(v) }));
     }
     return div;
   };

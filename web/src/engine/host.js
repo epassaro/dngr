@@ -14,7 +14,10 @@ export class TegHost {
   /**
    * @param {object} factories  { createTegServer, createTegRobot } from the
    *                            Emscripten builds.
-   * @param {object} [options]  { seed, robotTickMs, log, lang }
+   * @param {object} [options]  { seed, robotTickMs, robotDelayMs, log, lang }
+   *   robotDelayMs: number, or function returning it, of milliseconds each
+   *   robot move (placing, attacking, moving, ending the turn) waits before
+   *   reaching the server, so people can follow what the robots do.
    */
   static async create(factories, options = {}) {
     const host = new TegHost(factories, options);
@@ -33,6 +36,8 @@ export class TegHost {
   constructor(factories, options) {
     this.factories = factories;
     this.robotTickMs = options.robotTickMs ?? 1000;
+    const delay = options.robotDelayMs ?? 0;
+    this.robotDelayMs = typeof delay === 'function' ? delay : () => delay;
     this.log = options.log ?? (() => {});
     this.lang = options.lang;
     /** @type {Map<number, {send:(t:string)=>void, close:()=>void}>} */
@@ -74,7 +79,7 @@ export class TegHost {
 
   // The server asked for a robot on connection \p id (it already counts it).
   async #launchRobot(id) {
-    const robot = { module: null, timer: null, inbox: [] };
+    const robot = { module: null, timer: null, inbox: [], pending: 0, queue: Promise.resolve() };
     this.robots.add(robot);
     const stop = () => {
       clearTimeout(robot.timer);
@@ -94,9 +99,21 @@ export class TegHost {
     const feedRobot = (text) =>
       toWasm(robot.module, text, (ptr, len) => robot.module._teg_client_feed(ptr, len));
 
+    // Moves wait before reaching the server; everything keeps its order.
+    const MOVE = /(^|;)\s*(fichas2?|fichasc|ataque|tropas|reagrupe|tarjeta|canje|ejer2|turno)\b/;
+    const fromRobot = (text) => {
+      const wait = MOVE.test(text) ? this.robotDelayMs() : 0;
+      robot.pending++;
+      robot.queue = robot.queue.then(() => new Promise((resolve) => setTimeout(() => {
+        robot.pending--;
+        this.#feed(id, text);
+        resolve();
+      }, wait)));
+    };
+
     const module = await this.factories.createTegRobot(withLanguage({
       arguments: ['--connected'],
-      onSend: (text) => later(() => this.#feed(id, text)),
+      onSend: fromRobot,
       onExit: () => {
         stop();
         later(() => {
@@ -112,6 +129,11 @@ export class TegHost {
 
     const tick = () => {
       if (!robot.module) return;
+      // A robot with moves still on their way must not be asked again.
+      if (robot.pending > 0) {
+        robot.timer = setTimeout(tick, this.robotTickMs);
+        return;
+      }
       const seconds = robot.module._teg_robot_tick();
       robot.timer = setTimeout(tick, Math.max(1, seconds) * this.robotTickMs);
     };

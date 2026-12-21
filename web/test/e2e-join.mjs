@@ -42,6 +42,8 @@ async function join(page, link, name, { observer = false } = {}) {
 // Host with one remote player and a robot, then start.
 const host = await open('host');
 await host.page.goto(BASE, { waitUntil: 'networkidle0' });
+// robots at full speed: the test does not need to watch them
+await host.page.evaluate(() => localStorage.setItem('teg-robot-speed', '0'));
 await host.page.type('#name', 'Anfitrion');
 await host.page.click('#create');
 await host.page.waitForSelector('#colors .swatch:not([disabled])', { timeout: 20000 });
