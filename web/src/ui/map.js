@@ -205,7 +205,88 @@ export class BoardView extends EventTarget {
   setNames(names) {
     this.names = names;
     for (const it of this.items) if (it.label) it.label.textContent = names[it.id] ?? '';
+    this.#placeLabels();
     for (const el of this.edgeLabels ?? []) el.textContent = `a ${names[Number(el.dataset.country)] ?? ''}`;
+  }
+
+  /**
+   * Move each name that the army counter would cover to the nearest free
+   * place inside its country (names differ in length between languages, so
+   * this runs here and not when the theme is made).
+   */
+  #placeLabels() {
+    const R = 11; // counter radius plus a margin, in board pixels
+    for (const it of this.items) {
+      const c = this.theme?.countries[it.id];
+      if (!it.label || !c?.label) continue;
+      const angle = (c.label.angle > 80 ? c.label.angle - 180 : c.label.angle) * Math.PI / 180;
+      const w = it.label.offsetWidth;
+      const h = it.label.offsetHeight;
+      if (!w) continue;
+      const ux = Math.cos(angle), uy = Math.sin(angle);   // along the text
+      const nx = -uy, ny = ux;                             // across it
+      const marker = {
+        x: c.x + (it.w + c.armyX) / 2,
+        y: c.y + (it.h + c.armyY) / 2,
+      };
+      const home = { x: c.x + c.label.x, y: c.y + c.label.y };
+
+      // distance from the counter's centre to the label box centred at p
+      const clearOf = (p, scale) => {
+        const dx = marker.x - p.x, dy = marker.y - p.y;
+        const along = Math.abs(dx * ux + dy * uy) - (w * scale) / 2;
+        const across = Math.abs(dx * nx + dy * ny) - (h * scale) / 2;
+        return Math.hypot(Math.max(0, along), Math.max(0, across)) >= R;
+      };
+      // share of the label box that lies on the country's own pixels
+      const inside = (p, scale) => {
+        let n = 0, ok = 0;
+        for (let i = -2; i <= 2; i++) {
+          for (const j of [-1, 0, 1]) {
+            const x = Math.round(p.x + ux * i * (w * scale) / 4 + nx * j * (h * scale) / 2.5 - c.x);
+            const y = Math.round(p.y + uy * i * (w * scale) / 4 + ny * j * (h * scale) / 2.5 - c.y);
+            n++;
+            if (x >= 0 && y >= 0 && x < it.w && y < it.h && it.alpha[(y * it.w + x) * 4 + 3] > 40) ok++;
+          }
+        }
+        return ok / n;
+      };
+
+      let best = null;
+      if (!clearOf(home, 1)) {
+        for (const scale of [1, 0.85, 0.7]) {
+          for (let d = 2; d <= 40 && !best; d += 2) {
+            for (const [ax, ay] of [[nx, ny], [-nx, -ny], [ux, uy], [-ux, -uy], [nx + ux, ny + uy], [nx - ux, ny - uy], [-nx + ux, -ny + uy], [-nx - ux, -ny - uy]]) {
+              const k = d / Math.hypot(ax, ay);
+              const p = { x: home.x + ax * k, y: home.y + ay * k };
+              if (clearOf(p, scale) && inside(p, scale) >= 0.9) {
+                best = { p, scale };
+                break;
+              }
+            }
+          }
+          if (best) break;
+        }
+        // thin islands: the name goes out to the sea, beside the counter
+        for (let d = 4; d <= 40 && !best; d += 2) {
+          for (const [ax, ay] of [[nx, ny], [-nx, -ny], [ux, uy], [-ux, -uy]]) {
+            const k = d / Math.hypot(ax, ay);
+            const p = { x: home.x + ax * k, y: home.y + ay * k };
+            if (clearOf(p, 1)) {
+              best = { p, scale: 1, outside: true };
+              break;
+            }
+          }
+        }
+      }
+      const p = best?.p ?? home;
+      const scale = best?.scale ?? 1;
+      it.label.style.left = `${p.x}px`;
+      it.label.style.top = `${p.y}px`;
+      it.label.style.transform = `translate(-50%, -50%) rotate(${angle * 180 / Math.PI}deg) scale(${scale})`;
+      it.label.classList.toggle('moved', Boolean(best));
+      it.label.classList.toggle('outside', Boolean(best?.outside));
+    }
   }
 
   countryName(id) {

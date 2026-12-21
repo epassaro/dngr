@@ -24,22 +24,26 @@
         <label class="inline"><input type="checkbox" id="observer"> Entrar como observador</label>
       </div>
       <p id="home-error" class="error" hidden></p>
+      <p class="small"><button class="link" id="about-home">Acerca de este proyecto</button></p>
     </div>
   </section>
 
   <!-- Game -->
   <section id="game" class="screen" hidden>
     <header class="topbar">
-      <strong class="brand">TEG</strong>
-      <span id="phase" class="phase"></span>
+      <div class="topbar-main">
+        <strong class="brand">TEG</strong>
+        <span id="phase" class="phase"></span>
+      </div>
       <div class="topbar-tools">
-      <button id="share" class="ghost" hidden>Copiar link de invitación</button>
-      <button id="mute" class="ghost" title="Sonido">🔊</button>
+      <button id="share" class="ghost" title="Copiar link de invitación" hidden>🔗<span class="lbl"> Copiar link</span></button>
+      <button id="about" class="ghost" title="Acerca de">ℹ️<span class="lbl"> Acerca de</span></button>
       <select id="theme" title="Mapa">
-        <option value="ilustrado">Mapa ilustrado</option>
-        <option value="m2">Mapa M2</option>
-        <option value="teg_classic">Mapa clásico</option>
+        <option value="ilustrado">Ilustrado</option>
+        <option value="m2">M2</option>
+        <option value="teg_classic">Clásico</option>
       </select>
+      <button id="mute" class="ghost icon" title="Silenciar" aria-label="Silenciar"></button>
       </div>
     </header>
 
@@ -145,6 +149,38 @@
         <button value="retry">Reintentar como jugador</button>
         <button value="observe" class="primary">Mirar como observador</button>
       </menu>
+    </form>
+  </dialog>
+
+  <dialog id="about-dialog" class="about">
+    <form method="dialog">
+      <h2>Tenés Empanadas Graciela, en el navegador</h2>
+      <p>Un juego de estrategia por turnos para conquistar el mundo con amigos o contra robots.
+        Funciona directo en el navegador, <b>punto a punto</b>: quien crea la partida es el anfitrión y la
+        partida corre en su pestaña; los demás se conectan a él por WebRTC. No hay servidor propio.</p>
+
+      <h3>Basado en Tenés Empanadas Graciela</h3>
+      <p>El juego es el código de <a href="https://github.com/wfx/teg" target="_blank" rel="noopener">Tenés
+        Empanadas Graciela</a>, software libre desde el año 2000, compilado a WebAssembly. Idea original de
+        Sebastián Cativa Tolosa; diseño e implementación de Ricardo Quesada; mantenido hoy por Wolfgang
+        Morawetz y muchas otras personas que colaboraron a lo largo de los años.</p>
+
+      <h3>Créditos</h3>
+      <ul>
+        <li>Mapas: temas de Wolfgang Morawetz ("ilustrado", basado en su tema TEG, y "M2") y de Ricardo Quesada ("clásico").</li>
+        <li>Traducción al castellano: del proyecto Tenés Empanadas Graciela, con ajustes de esta versión.</li>
+        <li>Herramientas: <a href="https://emscripten.org/" target="_blank" rel="noopener">Emscripten</a> (WebAssembly),
+          <a href="https://github.com/dmotz/trystero" target="_blank" rel="noopener">Trystero</a> (salas punto a punto),
+          <a href="https://vite.dev/" target="_blank" rel="noopener">Vite</a>.</li>
+      </ul>
+
+      <h3>Licencia y código fuente</h3>
+      <p>Licencia <a href="https://www.gnu.org/licenses/old-licenses/gpl-2.0.html" target="_blank" rel="noopener">GPL v2</a>,
+        la misma del proyecto original. <span id="about-source">El código fuente de esta versión se publica junto con el sitio.</span></p>
+
+      <p class="muted small">Proyecto independiente, sin relación con Yetem ni con su juego de mesa.</p>
+      <p class="muted small">Versión <span id="about-version"></span></p>
+      <menu><button class="primary">Cerrar</button></menu>
     </form>
   </dialog>
 

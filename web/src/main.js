@@ -42,6 +42,14 @@ function playerName() {
   return name;
 }
 
+// "Acerca de": from the home screen and from the top bar
+const showAbout = () => {
+  $('#about-version').textContent = __BUILD__;
+  $('#about-dialog').showModal();
+};
+$('#about-home').onclick = showAbout;
+$('#about').onclick = showAbout;
+
 $('#create').onclick = async () => {
   const name = playerName();
   if (!name) return;
@@ -99,16 +107,30 @@ async function startAsHost(id, name) {
 
   addEventListener('beforeunload', (e) => e.preventDefault());
   const share = $('#share');
-  const label = () => (matchMedia('(max-width: 860px)').matches ? 'Invitar' : 'Copiar link de invitación');
-  share.textContent = label();
+  const label = () => '🔗<span class="lbl"> Copiar link</span>';
+  share.innerHTML = label();
   share.hidden = false;
   share.onclick = async () => {
     const url = `${location.origin}${location.pathname}#sala=${id}`;
     await navigator.clipboard.writeText(url);
     share.textContent = '¡Link copiado!';
-    setTimeout(() => { share.textContent = label(); }, 2000);
+    setTimeout(() => { share.innerHTML = label(); }, 2000);
   };
-  log(`Partida creada. Compartí el link para que se unan (botón arriba a la derecha).`, 'system');
+  // the link right in the message, copied with a click
+  const url = `${location.origin}${location.pathname}#sala=${id}`;
+  const li = log('Partida creada. Compartí el link para que se unan: ', 'system');
+  const a = document.createElement('a');
+  a.href = url;
+  a.textContent = url;
+  a.className = 'invite';
+  a.title = 'Clic para copiar';
+  a.onclick = async (e) => {
+    e.preventDefault();
+    await navigator.clipboard.writeText(url);
+    a.dataset.copied = '¡Copiado!';
+    setTimeout(() => { delete a.dataset.copied; }, 2000);
+  };
+  li.append(a);
 }
 
 async function startAsGuest(id, name, observer) {
@@ -154,6 +176,8 @@ let winnerNum = -1;
 let conquestsThisTurn = 0;
 /** The board as it was when the game ended; shown until the next game starts. */
 let finalBoard = null;
+let showMission = () => {};
+let everConnected = false;
 let sound;
 let toasts;
 let fx;
@@ -183,6 +207,11 @@ const PHASES = {
 };
 
 const TOUCH = matchMedia('(pointer: coarse)').matches;
+
+// Sound toggle: plain sound waves, crossed out when muted (drawn in the text colour).
+const WAVES = '<path d="M5 12h.01M9 8.5a5 5 0 0 1 0 7M13 5.5a9 9 0 0 1 0 13M17 2.5a13 13 0 0 1 0 19"/>';
+const ICON_SOUND_ON = `<svg viewBox="0 0 22 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">${WAVES}</svg>`;
+const ICON_SOUND_OFF = `<svg viewBox="0 0 22 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><g opacity=".45">${WAVES}</g><path d="M3 21L19 3"/></svg>`;
 const placing = (s) => [STATUS.PLACE1, STATUS.PLACE2, STATUS.PLACE_CONTINENTS].includes(s);
 const attacking = (s) => [STATUS.ATTACK, STATUS.TURN_START, STATUS.MOVE].includes(s);
 
@@ -196,7 +225,12 @@ async function showGame(c, { host }) {
   toasts = new Toasts($('#map'));
   fx = new BoardFx(board);
   const mute = $('#mute');
-  const showMute = () => { mute.textContent = sound.muted ? '🔇' : '🔊'; mute.title = sound.muted ? 'Activar sonido' : 'Silenciar'; };
+  const showMute = () => {
+    mute.innerHTML = sound.muted ? ICON_SOUND_OFF : ICON_SOUND_ON;
+    mute.title = sound.muted ? 'Activar sonido' : 'Silenciar';
+    mute.setAttribute('aria-label', mute.title);
+    mute.classList.toggle('off', sound.muted);
+  };
   showMute();
   mute.onclick = () => { sound.setMuted(!sound.muted); showMute(); };
   board.setNames(client.snapshot().countries.map((c) => c.name));
@@ -288,6 +322,7 @@ function onGui(e) {
       colorChoices = a.freeColors;
       break;
     case 'start':
+      showMission(false);
       colorChoices = null;
       winnerNum = -1;
       finalBoard = null;
@@ -449,7 +484,8 @@ function render() {
   animateChanges(shown);
 
   // Phase line
-  let phase = PHASES[s] ?? '';
+  if (s !== STATUS.DISCONNECTED) everConnected = true;
+  let phase = s === STATUS.DISCONNECTED && !everConnected ? 'Conectando…' : PHASES[s] ?? '';
   if (finalBoard && s < STATUS.START) phase = `Partida terminada · ganó ${nameOf(winnerNum)}`;
   else if (snap.observer) phase = 'Observando';
   else if ((s === STATUS.IDLE || s === STATUS.START || s === STATUS.POSTPLACE1 || s === STATUS.POSTPLACE2
@@ -694,15 +730,15 @@ function wireButtons() {
   $('#regroup').onclick = () => client.startRegroup();
   $('#get-card').onclick = () => client.getCard();
   $('#end-turn').onclick = () => client.endTurn();
-  // the secret mission can be hidden (someone looking, a shared screen)
-  const showMission = (visible) => {
-    localStorage.setItem('teg-mission-hidden', visible ? '0' : '1');
+  // the secret mission starts hidden in every game (someone looking, a
+  // shared screen); one click shows it
+  showMission = (visible) => {
     $('#mission').hidden = !visible;
     $('#mission-hidden').hidden = visible;
     $('#mission-toggle').title = visible ? 'Ocultar la misión' : 'Mostrar la misión';
     $('#mission-toggle').textContent = visible ? '👁' : '🙈';
   };
-  showMission(localStorage.getItem('teg-mission-hidden') !== '1');
+  showMission(false);
   $('#mission-toggle').onclick = () => showMission($('#mission').hidden);
   $('#mission-hidden button').onclick = () => showMission(true);
   $('#surrender').onclick = () => {
@@ -762,8 +798,9 @@ function log(text, kind = 'info', who = null, color = null) {
     if (color != null && PLAYER_COLORS[color]) b.style.color = PLAYER_COLORS[color].fill;
     li.append(b);
   }
-  li.append(document.createTextNode(text.trim()));
+  li.append(document.createTextNode(text.trim() + (text.endsWith(' ') ? ' ' : '')));
   ol.append(li);
   while (ol.children.length > 300) ol.firstChild.remove();
   ol.scrollTop = ol.scrollHeight;
+  return li;
 }
