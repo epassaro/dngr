@@ -193,7 +193,7 @@ msgstr "Conquistar el mundo"
 
 #: common/missions.cpp:50
 msgid "Conquer 30 countries"
-msgstr "Conquistar 30 paises"
+msgstr "Conquistar 30 países"
 
 #: common/missions.cpp:57
 msgid ""
@@ -396,7 +396,7 @@ msgstr "Madagascar"
 #: common/country.cpp:55 client/themes/teg_classic/translate.c:32
 #: client/themes/m2/translate.c:32
 msgid "South Africa"
-msgstr "Sur África"
+msgstr "Sudáfrica"
 
 #. OCEANIA
 #: common/country.cpp:58 client/themes/teg_classic/translate.c:35
@@ -425,7 +425,6 @@ msgstr "España"
 
 #: common/country.cpp:65 client/themes/teg_classic/translate.c:42
 #: client/themes/m2/translate.c:42
-#, fuzzy
 msgid "France"
 msgstr "Francia"
 
@@ -528,12 +527,12 @@ msgstr "Tartaria"
 #: common/country.cpp:87 client/themes/teg_classic/translate.c:64
 #: client/themes/m2/translate.c:64
 msgid "Taymir"
-msgstr "Taymir"
+msgstr "Taimir"
 
 #: common/country.cpp:88 client/themes/teg_classic/translate.c:65
 #: client/themes/m2/translate.c:65
 msgid "Katchatka"
-msgstr "Katchatka"
+msgstr "Kamchatka"
 
 #: common/country.cpp:89 client/themes/teg_classic/translate.c:66
 #: client/themes/m2/translate.c:66
@@ -1007,7 +1006,7 @@ msgstr "Error al comenzar. ¿Hay al menos 2 jugadores?"
 
 #: client/attack.cpp:111
 msgid "Error, It's not the time to attack"
-msgstr "Error, no es el momento de reagrupar"
+msgstr "Error, no es el momento de atacar"
 
 #: client/attack.cpp:122 client/reagrupe.cpp:69
 #, c-format
@@ -1050,7 +1049,7 @@ msgstr "Error no esperado en attack_click(). Reportar este fallo!"
 
 #: client/attack.cpp:200
 msgid "Error, make sure to select the countries first."
-msgstr "Error, asegúrese se seleccionar países primero."
+msgstr "Error, asegúrese de seleccionar los países primero."
 
 #: client/canje.cpp:38
 msgid "Error, its not the moment to exchange the cards"
@@ -1091,11 +1090,11 @@ msgstr "Error, ponga el número correcto de ejércitos"
 
 #: client/fichas.cpp:244
 msgid "Error, its not the moment to send your armies"
-msgstr "Error, no es el momento de enviar  ejércitos"
+msgstr "Error, no es el momento de enviar sus ejércitos"
 
 #: client/inputfd.cpp:135
 msgid "The server is full. Try connecting as an observer"
-msgstr "El servidor esta lleno. Intente conectarse como un observador"
+msgstr "El servidor está lleno. Intente conectarse como observador"
 
 #: client/inputfd.cpp:144
 msgid "The game has already started. Try connecting as an observer."
@@ -1176,7 +1175,7 @@ msgstr "El jugador %s(%s) está poniendo %d ejércitos por 1ª vez"
 #: client/inputfd.cpp:539
 #, c-format
 msgid "Player %s(%s) is placing %d armies for 2nd time"
-msgstr "El jugador %s(%s) esta poniendo %d ejércitos por 2ª vez"
+msgstr "El jugador %s(%s) está poniendo %d ejércitos por 2ª vez"
 
 #: client/inputfd.cpp:582
 #, c-format
@@ -1237,7 +1236,7 @@ msgstr "El jugador %d empezó ronda número: %d"
 #: client/inputfd.cpp:1075
 #, c-format
 msgid "Player %s(%s) started round number: %d"
-msgstr "El jugador %s(%s) empezó la ronda numero: %d"
+msgstr "El jugador %s(%s) empezó la ronda número: %d"
 
 #: client/inputfd.cpp:1103
 #, c-format
@@ -1275,7 +1274,7 @@ msgstr "Error, el juego no ha comenzado"
 
 #: client/outputfd.cpp:224
 msgid "Error, the game is started so you cant change the type of game"
-msgstr ""
+msgstr "Error, el juego ya comenzó y no se puede cambiar el tipo de juego"
 "Error, no se puede cambiar la modalidad de juego porque ya ha comenzado la "
 "partida"
 
@@ -1510,7 +1509,7 @@ msgid ""
 "(One wins, also, conquering 30 countries)"
 msgstr ""
 "Jugar con objetivo común\n"
-"(Ganará, también, quien conquiste 30 paises)"
+"(Ganará, también, quien conquiste 30 países)"
 
 #. Fog of War / Normal
 #: client/gui-gnome/connect.cpp:444
@@ -2782,7 +2781,7 @@ msgstr "Jugador %s(%d) esta reconectado desde %s\n"
 #: server/play.cpp:432
 #, c-format
 msgid "Player %s(%d) is connected from %s\n"
-msgstr "Jugador %s(%d) esta conectado desde %s\n"
+msgstr "Jugador %s(%d) está conectado desde %s\n"
 
 #: server/play.cpp:442
 #, c-format
