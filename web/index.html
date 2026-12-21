@@ -6,6 +6,11 @@
   <title>Tenés Empanadas Graciela</title>
   <link rel="icon" href="assets/pix/teg_icono.png">
   <link rel="stylesheet" href="src/style.css">
+  <script>
+    // light or dark mode chosen by the player, before the first paint (otherwise: the system's)
+    const scheme = localStorage.getItem('teg-color-scheme');
+    if (scheme) document.documentElement.dataset.theme = scheme;
+  </script>
 </head>
 <body>
   <!-- Home: create a room or join the one in the link -->
@@ -44,6 +49,7 @@
         <option value="teg_classic">Clásico</option>
       </select>
       <button id="mute" class="ghost icon" title="Silenciar" aria-label="Silenciar"></button>
+      <button id="scheme" class="ghost icon" title="Modo oscuro" aria-label="Modo oscuro"></button>
       </div>
     </header>
 
