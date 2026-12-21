@@ -70,7 +70,10 @@ const showAbout = () => {
   $('#about-dialog').showModal();
 };
 $('#about-home').onclick = showAbout;
-$('#about').onclick = showAbout;
+$('#about').onclick = () => {
+  $('#settings-menu').hidden = true;
+  showAbout();
+};
 
 $('#create').onclick = async () => {
   const name = playerName();
@@ -128,16 +131,6 @@ async function startAsHost(id, name) {
   client.connect({ send: (t) => link.receive(t) }, name);
 
   addEventListener('beforeunload', (e) => e.preventDefault());
-  const share = $('#share');
-  const label = () => '🔗<span class="lbl"> Copiar link</span>';
-  share.innerHTML = label();
-  share.hidden = false;
-  share.onclick = async () => {
-    const url = `${location.origin}${location.pathname}#sala=${id}`;
-    await navigator.clipboard.writeText(url);
-    share.textContent = '¡Link copiado!';
-    setTimeout(() => { share.innerHTML = label(); }, 2000);
-  };
   // the link right in the message, copied with a click, and in the lobby
   const url = `${location.origin}${location.pathname}#sala=${id}`;
   $('#invite-url').value = url;
@@ -240,6 +233,11 @@ const PHASES = {
 
 const TOUCH = matchMedia('(pointer: coarse)').matches;
 
+// Secret mission toggle: an eye, crossed out when the mission is hidden.
+const EYE = '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>';
+const ICON_EYE = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${EYE}</svg>`;
+const ICON_EYE_OFF = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><g opacity=".5">${EYE}</g><path d="M3 21L21 3"/></svg>`;
+
 // Sound toggle: plain sound waves, crossed out when muted (drawn in the text colour).
 const WAVES = '<path d="M5 12h.01M9 8.5a5 5 0 0 1 0 7M13 5.5a9 9 0 0 1 0 13M17 2.5a13 13 0 0 1 0 19"/>';
 const ICON_SOUND_ON = `<svg viewBox="0 0 22 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">${WAVES}</svg>`;
@@ -329,8 +327,9 @@ let lastError = { text: '', at: 0 };
 
 /** Engine messages go to the detailed log; only a few reach the main one. */
 function engineText({ text, level }) {
-  detail(text, level === M_ERR ? 'error' : 'info');
   const s = client.snapshot().status;
+  // in the lobby (who joins, colours) they are shown anyway: no hidden copy
+  if (level === M_ERR || s >= STATUS.START) detail(text, level === M_ERR ? 'error' : 'info');
   if (level === M_ERR) {
     // the same refusal again and again (clicking on) is shown once
     const now = Date.now();
@@ -350,9 +349,9 @@ function onGui(e) {
       engineText(a);
       break;
     case 'chat': {
-      const robot = playerByNum(a.numjug)?.human === false;
-      if (robot) detail(`${a.name}: ${a.text}`, 'chat');
-      if (!robot || $('#robot-chat').checked) log(a.text, 'chat', a.name, playerByNum(a.numjug)?.color);
+      // robot chatter is kept too, shown only if the player asks (options menu)
+      const li = log(a.text, 'chat', a.name, playerByNum(a.numjug)?.color);
+      if (playerByNum(a.numjug)?.human === false) li.classList.add('robot');
       break;
     }
     case 'connected':
@@ -550,8 +549,6 @@ function render() {
   const show = (id, visible) => { $(id).hidden = !visible; };
   show('#send-armies', placing(s));
   $('#send-armies').disabled = !placementComplete();
-  show('#reset-attack', s === STATUS.ATTACK);
-  show('#repeat-attack', s === STATUS.ATTACK && snap.attack.src >= 0 && snap.attack.dst >= 0);
   show('#regroup', s === STATUS.ATTACK || s === STATUS.MOVE);
   show('#get-card', s === STATUS.ATTACK || s === STATUS.REGROUP || s === STATUS.MOVE);
   // known in advance: nothing conquered this turn, or the hand is full
@@ -603,7 +600,11 @@ function hint(s) {
   switch (s) {
     case STATUS.ATTACK:
     case STATUS.TURN_START:
-      return 'Clic en uno de tus países (con 2 o más ejércitos) y después en un país vecino enemigo.';
+      // no buttons for this: after each attack the selection clears by itself,
+      // and a second click on the source country deselects it
+      return snap.attack.src >= 0
+        ? `Atacás desde ${countryName(snap.attack.src)}: clic en un país vecino enemigo. Clic de nuevo en ${countryName(snap.attack.src)} para elegir otro.`
+        : 'Clic en uno de tus países (con 2 o más ejércitos) y después en un país vecino enemigo.';
     case STATUS.MOVE:
       return 'Podés seguir atacando, reagrupar o terminar el turno.';
     case STATUS.REGROUP:
@@ -621,18 +622,44 @@ function hint(s) {
   }
 }
 
+/**
+ * Players in turn order. The server plays them in the order of its list
+ * (the order they reach us), cyclically, and each round starts with the
+ * player after the one that opened the previous round.
+ */
+function turnOrder() {
+  const list = snap.players;
+  const start = list.findIndex((p) => p.numjug === snap.whoStartedRound);
+  if (snap.status < STATUS.START || start < 0) return { order: list, played: new Set() };
+  const order = [...list.slice(start), ...list.slice(0, start)];
+  // those before the current player already had their turn this round
+  const current = order.findIndex((p) => p.numjug === snap.whosTurn);
+  const played = new Set(current > 0 ? order.slice(0, current).map((p) => p.numjug) : []);
+  return { order, played };
+}
+
 function renderPlayers(myTurn) {
   const ul = $('#players');
-  ul.replaceChildren(...snap.players.map((p) => {
+  const { order, played } = turnOrder();
+  const inGame = snap.status >= STATUS.START && snap.roundNumber > 0;
+  ul.classList.toggle('in-game', inGame);
+  ul.replaceChildren(...order.map((p, i) => {
     const li = document.createElement('li');
     const color = PLAYER_COLORS[p.color];
-    li.classList.toggle('turn', p.numjug === snap.whosTurn);
+    const turn = p.numjug === snap.whosTurn;
+    li.classList.toggle('turn', turn);
+    li.classList.toggle('played', inGame && played.has(p.numjug));
+    if (inGame) {
+      li.title = turn ? 'Está jugando' : played.has(p.numjug) ? 'Ya jugó en esta ronda' : 'Todavía no jugó en esta ronda';
+    }
     li.classList.toggle('me', p.numjug === snap.numjug);
     li.classList.toggle('winner', p.numjug === winnerNum);
     li.classList.toggle('out', p.status === STATUS.GAMEOVER && p.numjug !== winnerNum);
     const dot = document.createElement('span');
     dot.className = 'dot';
     dot.style.background = color?.fill ?? '#bbb';
+    // position in the round, or ▶ for the one playing
+    if (inGame) dot.textContent = turn ? '▶' : String(i + 1);
     const name = document.createElement('span');
     name.className = 'pname';
     name.textContent = `${p.numjug === winnerNum ? '🏆 ' : ''}${p.name}${p.human ? '' : ' 🤖'}${p.numjug === snap.numjug ? ' (vos)' : ''}`;
@@ -799,8 +826,6 @@ function wireButtons() {
     client.start();
   };
   $('#send-armies').onclick = () => client.sendArmies();
-  $('#reset-attack').onclick = () => client.resetAttack();
-  $('#repeat-attack').onclick = () => client.repeatAttack();
   $('#regroup').onclick = () => client.startRegroup();
   $('#get-card').onclick = () => client.getCard();
   $('#end-turn').onclick = () => client.endTurn();
@@ -810,7 +835,7 @@ function wireButtons() {
     $('#mission').hidden = !visible;
     $('#mission-hidden').hidden = visible;
     $('#mission-toggle').title = visible ? 'Ocultar la misión' : 'Mostrar la misión';
-    $('#mission-toggle').textContent = visible ? '👁' : '🙈';
+    $('#mission-toggle').innerHTML = visible ? ICON_EYE : ICON_EYE_OFF;
   };
   showMission(false);
   $('#mission-toggle').onclick = () => showMission($('#mission').hidden);
@@ -822,8 +847,25 @@ function wireButtons() {
     const [a, b, c] = selectedCards;
     if (client.exchange(a, b, c)) selectedCards.clear();
   };
+  // options menu (gear): things that can change during a game
+  const menu = $('#settings-menu');
+  const toggleMenu = (open = menu.hidden) => {
+    menu.hidden = !open;
+    $('#settings').setAttribute('aria-expanded', String(open));
+  };
+  $('#settings').onclick = (e) => {
+    e.stopPropagation();
+    toggleMenu();
+  };
+  document.addEventListener('click', (e) => {
+    if (!menu.hidden && !menu.contains(e.target)) toggleMenu(false);
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !menu.hidden) toggleMenu(false);
+  });
+
   // optional browser notification when it is my turn and the tab is hidden
-  if (!('Notification' in window)) $('#notify-label').hidden = true;
+  if (!('Notification' in window)) $('#notify').closest('label').hidden = true;
   $('#notify').checked = attention.enabled;
   $('#notify').onchange = async () => {
     $('#notify').checked = await attention.enable($('#notify').checked);
@@ -831,8 +873,19 @@ function wireButtons() {
       toasts.show('El navegador tiene bloqueadas las notificaciones de esta página.', { kind: 'bad' });
     }
   };
-  $('#robot-chat').checked = localStorage.getItem('teg-robot-chat') === '1';
-  $('#robot-chat').onchange = () => localStorage.setItem('teg-robot-chat', $('#robot-chat').checked ? '1' : '0');
+  // what the chat shows besides people: robot chatter, game messages
+  for (const [box, key, cls] of [['#robot-chat', 'teg-robot-chat', 'show-robots'], ['#engine-chat', 'teg-engine-chat', 'show-engine']]) {
+    const apply = () => {
+      $('#log').classList.toggle(cls, $(box).checked);
+      $('#log').scrollTop = $('#log').scrollHeight;
+    };
+    $(box).checked = localStorage.getItem(key) === '1';
+    $(box).onchange = () => {
+      localStorage.setItem(key, $(box).checked ? '1' : '0');
+      apply();
+    };
+    apply();
+  }
   $('#chat-form').onsubmit = (e) => {
     e.preventDefault();
     const text = $('#chat').value.trim();
@@ -861,14 +914,10 @@ function askCount(text, min, max, done) {
   dialog.showModal();
 }
 
+/** A message of the game engine: kept in the chat, shown only if the player asks (options menu). */
 function detail(text, kind = 'info') {
-  const ol = $('#detail-log');
-  const li = document.createElement('li');
-  li.className = kind;
-  li.textContent = text.trim();
-  ol.append(li);
-  while (ol.children.length > 500) ol.firstChild.remove();
-  if (ol.closest('details').open) ol.scrollTop = ol.scrollHeight;
+  const li = log(text, kind);
+  li.classList.add('engine');
 }
 
 function log(text, kind = 'info', who = null, color = null) {
@@ -883,7 +932,7 @@ function log(text, kind = 'info', who = null, color = null) {
   }
   li.append(document.createTextNode(text.trim() + (text.endsWith(' ') ? ' ' : '')));
   ol.append(li);
-  while (ol.children.length > 300) ol.firstChild.remove();
+  while (ol.children.length > 2000) ol.firstChild.remove();
   ol.scrollTop = ol.scrollHeight;
   return li;
 }

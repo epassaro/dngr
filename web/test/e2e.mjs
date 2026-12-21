@@ -195,7 +195,7 @@ while (Date.now() - t0 < SECONDS * 1000) {
     const plan = bestAttack(s);
     const canAttack = s.status === 15 || s.status === 14 || s.status === 16;
     if (canAttack && plan && plan.score >= 1 && attacksThisTurn < 15) {
-      if (s.attack.src >= 0) await page.click('#reset-attack');
+      if (s.attack.src >= 0) await clickCountry(s.attack.src); // deselect: a second click on the source
       await clickCountry(plan.src);
       await clickCountry(plan.dst);
       attacksThisTurn++;
@@ -230,9 +230,9 @@ while (Date.now() - t0 < SECONDS * 1000) {
 }
 
 const s = await snap();
-// engine messages (and its errors) are in the detailed log
-const log = await page.$$eval('#detail-log li', (els) => els.map((e) => e.textContent));
-const errors = await page.$$eval('#detail-log li.error', (els) => els.map((e) => e.textContent));
+// engine messages (and its errors) are kept in the chat, hidden unless asked for
+const log = await page.$$eval('#log li.engine', (els) => els.map((e) => e.textContent));
+const errors = await page.$$eval('#log li.engine.error', (els) => els.map((e) => e.textContent));
 const counts = {};
 for (const t of log) {
   for (const [re, name] of [[/recibiste la tarjeta/i, 'card received'], [/canje/i, 'exchange done'],

@@ -120,13 +120,17 @@ label.inline { display: flex; gap: .4rem; align-items: center; margin: .3rem 0; 
 .topbar-main { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: .8rem; padding: .5rem 1rem; min-width: 0; }
 .topbar .phase { color: var(--ink); font-weight: 500; text-align: center; }
 .topbar-tools {
-  display: flex; gap: .35rem; justify-content: flex-end; align-items: center;
+  display: flex; gap: .3rem; justify-content: flex-end; align-items: center;
   padding: .5rem .6rem; min-width: 0; container-type: inline-size;
 }
 .topbar-tools button, .topbar-tools select { padding: .35rem .55rem; font-size: .9rem; white-space: nowrap; }
-@container (max-width: 380px) {
+@container (max-width: 400px) {
   .topbar-tools .lbl { display: none; }
 }
+@container (max-width: 380px) {
+  .topbar-tools button, .topbar-tools select { padding: .3rem .4rem; }
+}
+.topbar-tools > * { flex-shrink: 0; }
 .spacer { flex: 1; }
 #game { --side-width: clamp(340px, 30vw, 480px); }
 .layout { flex: 1; display: grid; grid-template-columns: 1fr var(--side-width); min-height: 0; }
@@ -171,6 +175,13 @@ label.inline { display: flex; gap: .4rem; align-items: center; margin: .3rem 0; 
 .players { list-style: none; margin: 0; padding: 0; }
 .players li { display: grid; grid-template-columns: 14px 1fr; column-gap: .5rem; padding: .3rem .4rem; border-radius: 6px; }
 .players li.turn { background: var(--highlight); }
+.players li.played { opacity: .55; }
+.players.in-game .dot {
+  width: 18px; height: 18px; margin-top: 0; display: grid; place-items: center;
+  font: 700 10px/1 system-ui, sans-serif; color: #fff; text-shadow: 0 0 2px #000a;
+}
+.players.in-game { --dot: 18px; }
+.players.in-game li { grid-template-columns: 18px 1fr; }
 .players li.out { opacity: .45; text-decoration: line-through; }
 .players li.winner .pname { font-weight: 700; }
 .players .dot { width: 14px; height: 14px; border-radius: 50%; border: 1px solid #0005; margin-top: 2px; }
@@ -302,9 +313,6 @@ button.danger:hover:not(:disabled) { border-color: var(--danger); }
   text-transform: uppercase; color: #4a3b2a; opacity: .85;
 }
 
-.detail-log { margin-top: .4rem; font-size: .8rem; color: var(--muted); }
-.detail-log summary { cursor: pointer; }
-.detail-log .log { max-height: 30vh; margin-top: .3rem; }
 .log li.chat { color: var(--ink); }
 
 .zoom-reset {
@@ -378,8 +386,10 @@ button.icon.off { color: var(--muted); }
   display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 1px solid #0005; vertical-align: -1px; margin-right: .3rem;
 }
 @media (max-width: 860px) {
-  /* the map is small on phones: the lobby takes the screen */
+  /* the map is small on phones: the lobby takes the screen, under the top bar
+     (its options stay reachable) */
   .lobby-overlay { position: fixed; z-index: 50; }
+  .topbar { position: relative; z-index: 60; }
 }
 
 /* ---- big notice over the map ---- */
@@ -398,3 +408,39 @@ button.icon.off { color: var(--muted); }
   to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
 }
 @media (prefers-reduced-motion: reduce) { .banner.entering { animation: none; } }
+
+/* ---- options menu (gear) ---- */
+.topbar-tools { position: relative; }
+.settings-menu {
+  position: absolute; top: calc(100% - .2rem); right: .6rem; z-index: 20; width: min(380px, 94vw);
+  background: var(--panel); color: var(--ink); border-radius: 12px; padding: .7rem 1rem .9rem;
+  /* it floats over panels of the same colour: a clear edge, a coloured top and a strong shadow */
+  border: 1px solid color-mix(in srgb, var(--ink) 28%, transparent); border-top: 4px solid var(--accent);
+  box-shadow: 0 14px 40px #0006, 0 0 0 1px #0001; display: grid; gap: .5rem; font-size: .9rem;
+}
+.settings-menu .menu-title { font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 .1rem; }
+.settings-menu label.menu-row { white-space: nowrap; gap: .6rem; }
+.settings-menu hr { width: 100%; border: 0; border-top: 1px solid var(--line); margin: .1rem 0; }
+.menu-item { justify-self: start; border: 0; background: none; padding: .15rem 0; color: var(--link); font-weight: 600; }
+.settings-menu label.inline { align-items: flex-start; margin: 0; }
+.settings-menu input[type=checkbox] { margin-top: .2rem; }
+.settings-menu select { margin-left: auto; }
+.settings-menu label.menu-row { align-items: center; }
+/* the chat keeps game messages and robot chatter, shown on request */
+.log li.engine, .log li.robot { display: none; }
+.log.show-engine li.engine, .log.show-robots li.robot { display: list-item; }
+.log li.engine { color: var(--muted); font-size: .8rem; }
+.log li.engine.error { color: var(--danger); }
+
+/* turn actions with a colour of their own, softer than "Terminar turno" */
+button.act { --a: var(--muted); color: var(--a); border-color: color-mix(in srgb, var(--a) 55%, transparent);
+  background: color-mix(in srgb, var(--a) 12%, var(--control)); font-weight: 600; }
+button.act:hover:not(:disabled) { border-color: var(--a); background: color-mix(in srgb, var(--a) 20%, var(--control)); }
+button.act-regroup { --a: #1f7a6d; }
+button.act-card { --a: #6a4ba3; }
+:root[data-theme="dark"] button.act-regroup { --a: #5fc4b3; }
+:root[data-theme="dark"] button.act-card { --a: #b79cf0; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) button.act-regroup { --a: #5fc4b3; }
+  :root:not([data-theme="light"]) button.act-card { --a: #b79cf0; }
+}

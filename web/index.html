@@ -41,15 +41,35 @@
         <span id="phase" class="phase"></span>
       </div>
       <div class="topbar-tools">
-      <button id="share" class="ghost" title="Copiar link de invitación" hidden>🔗<span class="lbl"> Copiar link</span></button>
-      <button id="about" class="ghost" title="Acerca de">ℹ️<span class="lbl"> Acerca de</span></button>
-      <select id="theme" title="Mapa">
-        <option value="ilustrado">Ilustrado</option>
-        <option value="m2">M2</option>
-        <option value="teg_classic">Clásico</option>
-      </select>
       <button id="mute" class="ghost icon" title="Silenciar" aria-label="Silenciar"></button>
       <button id="scheme" class="ghost icon" title="Modo oscuro" aria-label="Modo oscuro"></button>
+      <button id="settings" class="ghost icon" title="Opciones" aria-label="Opciones" aria-haspopup="true" aria-expanded="false">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+      </button>
+      <!-- options that can change during a game -->
+      <div id="settings-menu" class="settings-menu" role="menu" hidden>
+        <h2 class="menu-title">Opciones</h2>
+        <label class="inline"><input type="checkbox" id="notify"> Avisarme cuando me toque, si estoy en otra pestaña</label>
+        <label class="inline"><input type="checkbox" id="robot-chat"> Mostrar los mensajes de los robots en el chat</label>
+        <label class="inline"><input type="checkbox" id="engine-chat"> Mostrar los mensajes del juego en el chat (ataques, dados, colocaciones…)</label>
+        <label class="inline menu-row">🗺️ Mapa
+          <select id="theme">
+            <option value="ilustrado">Ilustrado</option>
+            <option value="m2">M2</option>
+            <option value="teg_classic">Clásico</option>
+          </select>
+        </label>
+        <label class="inline menu-row" id="robot-speed-label">🤖 Velocidad de los robots
+          <select id="robot-speed">
+            <option value="2500">Lenta</option>
+            <option value="1400">Normal</option>
+            <option value="500">Rápida</option>
+            <option value="0">Instantánea</option>
+          </select>
+        </label>
+        <hr>
+        <button id="about" class="menu-item">ℹ️ Acerca de este proyecto</button>
+      </div>
       </div>
     </header>
 
@@ -110,15 +130,6 @@
         <section class="panel">
           <h2>Jugadores</h2>
           <ul id="players" class="players"></ul>
-          <label class="inline small robot-speed" id="notify-label"><input type="checkbox" id="notify"> Avisarme cuando me toque (si estoy en otra pestaña)</label>
-          <label class="inline small robot-speed" id="robot-speed-label">Velocidad de los robots
-            <select id="robot-speed">
-              <option value="2500">Lenta</option>
-              <option value="1400">Normal</option>
-              <option value="500">Rápida</option>
-              <option value="0">Instantánea</option>
-            </select>
-          </label>
         </section>
 
 
@@ -127,10 +138,8 @@
           <p id="hint" class="hint"></p>
           <div class="row wrap">
             <button id="send-armies" class="primary">Enviar ejércitos</button>
-            <button id="reset-attack">Reiniciar ataque</button>
-            <button id="repeat-attack">Repetir ataque</button>
-            <button id="regroup">Reagrupar</button>
-            <button id="get-card">Pedir tarjeta</button>
+            <button id="regroup" class="act act-regroup">⇄ Reagrupar</button>
+            <button id="get-card" class="act act-card">🃏 Pedir tarjeta</button>
           </div>
           <div id="dice" class="dice" hidden></div>
           <div class="row end-row">
@@ -141,7 +150,7 @@
 
         <section id="mission-panel" class="panel" hidden>
           <h2 class="with-tool">Tu misión
-            <button id="mission-toggle" class="ghost tiny" title="Ocultar la misión">👁</button></h2>
+            <button id="mission-toggle" class="ghost tiny icon" title="Ocultar la misión"></button></h2>
           <p id="mission"></p>
           <p id="mission-hidden" class="muted" hidden><button class="link">Tocá para ver tu misión</button></p>
         </section>
@@ -160,11 +169,7 @@
             <input id="chat" placeholder="Escribí un mensaje…" autocomplete="off">
             <button>Enviar</button>
           </form>
-          <label class="inline small muted"><input type="checkbox" id="robot-chat"> Mostrar mensajes de los robots</label>
-          <details class="detail-log">
-            <summary>Bitácora</summary>
-            <ol id="detail-log" class="log"></ol>
-          </details>
+
         </section>
       </aside>
     </main>
