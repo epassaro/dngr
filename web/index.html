@@ -76,6 +76,7 @@
             <button id="end-turn" class="primary">Terminar turno</button>
           </div>
           <div id="dice" class="dice" hidden></div>
+          <button id="surrender" class="ghost danger">Rendirse</button>
         </section>
 
         <section id="mission-panel" class="panel" hidden>
@@ -109,6 +110,20 @@
       <menu>
         <button value="cancel" id="count-cancel">Cancelar</button>
         <button value="ok" class="primary">Mover</button>
+      </menu>
+    </form>
+  </dialog>
+
+  <dialog id="started-dialog">
+    <form method="dialog">
+      <h2>La partida ya empezó</h2>
+      <p>Ya no se puede entrar como jugador nuevo, pero podés mirarla como observador.</p>
+      <p class="muted small">Si estabas jugando y se te cortó, esperá unos segundos a que el anfitrión
+        lo note y reintentá con el mismo nombre: recuperás tu lugar.</p>
+      <menu>
+        <button value="cancel">Salir</button>
+        <button value="retry">Reintentar como jugador</button>
+        <button value="observe" class="primary">Mirar como observador</button>
       </menu>
     </form>
   </dialog>

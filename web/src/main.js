@@ -109,12 +109,29 @@ async function startAsGuest(id, name, observer) {
   const client = await TegClient.create(createTegClient, { log: console.debug, lang: LANG });
   const link = await joinGame(id);
   link.onReceive((t) => client.receive(t));
+  // Say goodbye right away when the tab closes: otherwise the host only
+  // notices seconds later, and coming back with the same name would fail.
+  addEventListener('pagehide', () => link.leave());
   link.onHostLost(() => {
     log('El anfitrión cerró la partida.', 'error');
     client.hangup();
   });
   await showGame(client, { host: false });
-  client.connect({ send: (t) => link.send(t) }, name, { observer });
+  const send = { send: (t) => link.send(t) };
+  client.connect(send, name, { observer });
+
+  // Joined too late as a player: offer to watch instead, on the same link.
+  client.addEventListener('gui', (e) => {
+    if (e.name !== 'gameInProgress') return;
+    const dialog = $('#started-dialog');
+    dialog.onclose = () => {
+      if (dialog.returnValue === 'observe') client.connect(send, name, { observer: true });
+      else if (dialog.returnValue === 'retry') client.connect(send, name);
+      else location.href = location.pathname;
+    };
+    dialog.returnValue = '';
+    dialog.showModal();
+  });
 }
 
 // ------------------------------------------------------------------- game --
@@ -125,6 +142,7 @@ let snap;
 let colorChoices = null;
 let selectedCards = new Set();
 let lastDice = '';
+let winnerNum = -1;
 
 const PHASES = {
   [STATUS.DISCONNECTED]: 'Desconectado',
@@ -148,6 +166,7 @@ const PHASES = {
   [STATUS.GAMEOVER]: 'Partida terminada',
 };
 
+const TOUCH = matchMedia('(pointer: coarse)').matches;
 const placing = (s) => [STATUS.PLACE1, STATUS.PLACE2, STATUS.PLACE_CONTINENTS].includes(s);
 const attacking = (s) => [STATUS.ATTACK, STATUS.TURN_START, STATUS.MOVE].includes(s);
 
@@ -162,12 +181,18 @@ async function showGame(c, { host }) {
   await setTheme(theme);
   $('#theme').onchange = () => setTheme($('#theme').value);
 
-  board.addEventListener('country', (e) => client.clickCountry(e.country, e.primary));
+  // Placing armies changes the state without any event from the engine: redraw.
+  board.addEventListener('country', (e) => {
+    client.clickCountry(e.country, e.primary);
+    scheduleRender();
+  });
   board.addEventListener('enter', (e) => client.hoverCountry(e.country, true));
   board.addEventListener('leave', (e) => client.hoverCountry(e.country, false));
 
   client.addEventListener('gui', onGui);
   wireButtons();
+  // Handle for the end-to-end tests (web/test/e2e.mjs); only in development.
+  if (import.meta.env.DEV) window.__teg = { client, board, host };
   scheduleRender();
 }
 
@@ -208,6 +233,7 @@ function onGui(e) {
       break;
     case 'start':
       colorChoices = null;
+      winnerNum = -1;
       log('¡Empezó la partida!', 'system');
       if (client.snapshot().withSecretMission) client.requestMission();
       break;
@@ -240,8 +266,11 @@ function onGui(e) {
       break;
     case 'winner': {
       const s = client.snapshot();
+      winnerNum = a.numjug;
       $('#winner-title').textContent = a.numjug === s.numjug ? '¡Ganaste!' : `Ganó ${nameOf(a.numjug)}`;
-      $('#winner-text').textContent = s.withSecretMission ? `Misión cumplida: ${client.missionText()}` : 'Conquistó el mundo.';
+      $('#winner-text').textContent = s.withSecretMission
+        ? `Misión cumplida: ${client.missionText(a.mission)}.`
+        : 'Conquistó el mundo.';
       $('#winner-dialog').showModal();
       break;
     }
@@ -296,24 +325,40 @@ function render() {
   $('#actions').hidden = inLobby || snap.observer || s === STATUS.DISCONNECTED;
   const show = (id, visible) => { $(id).hidden = !visible; };
   show('#send-armies', placing(s));
+  $('#send-armies').disabled = !placementComplete();
   show('#reset-attack', s === STATUS.ATTACK);
   show('#repeat-attack', s === STATUS.ATTACK && snap.attack.src >= 0 && snap.attack.dst >= 0);
   show('#regroup', s === STATUS.ATTACK || s === STATUS.MOVE);
   show('#get-card', s === STATUS.ATTACK || s === STATUS.REGROUP || s === STATUS.MOVE);
   show('#end-turn', attacking(s) || s === STATUS.REGROUP || s === STATUS.CARD);
   $('#hint').textContent = hint(s);
+  show('#surrender', s >= STATUS.START && s !== STATUS.GAMEOVER);
+
+  // the mission belongs to the game in course only
+  if (s < STATUS.START || s === STATUS.GAMEOVER) $('#mission-panel').hidden = true;
 
   renderDice();
   renderCards(s);
 }
 
+// The client throws away the whole placement if it is sent incomplete, so
+// only allow sending a valid one.
+function placementComplete() {
+  const p = snap.placing;
+  return p.total === p.wanted && p.continents.every((c) => c.placed >= c.required);
+}
+
 function hint(s) {
   if (placing(s)) {
     const left = snap.placing.wanted - snap.placing.total;
-    const conts = snap.placing.wantedContinents ? ' (incluye ejércitos por continentes)' : '';
-    return left > 0
-      ? `Te quedan ${left} ejércitos por colocar${conts}. Clic en tus países para sumar, clic derecho para quitar.`
-      : 'Listo. Enviá los ejércitos.';
+    const missing = snap.placing.continents.filter((c) => c.placed < c.required);
+    const conts = snap.placing.continents.length
+      ? ` Por tus continentes: ${snap.placing.continents.map((c) => `al menos ${c.required} en ${c.name} (llevás ${c.placed})`).join(', ')}.`
+      : '';
+    const [add, remove] = TOUCH ? ['Tocá', 'mantené apretado'] : ['Clic', 'clic derecho'];
+    if (left > 0) return `Te quedan ${left} ejércitos por colocar.${conts} ${add} en tus países para sumar; ${remove} para quitar.`;
+    if (missing.length) return `Ya colocaste todos, pero faltan en ${missing.map((c) => c.name).join(', ')}.${conts} Quitá (${remove}) y ponelos ahí.`;
+    return 'Listo. Enviá los ejércitos.';
   }
   switch (s) {
     case STATUS.ATTACK:
@@ -323,8 +368,12 @@ function hint(s) {
       return 'Podés seguir atacando, reagrupar o terminar el turno.';
     case STATUS.REGROUP:
       return 'Clic en el país de origen y después en el de destino (deben ser vecinos y tuyos).';
-    case STATUS.CARD:
-      return 'Terminá el turno cuando quieras.';
+    case STATUS.CARD: {
+      const bonus = snap.countries.some((c) => c.card.owner === snap.numjug && c.owner === snap.numjug && !c.card.used);
+      return bonus
+        ? 'Tenés tarjetas de países tuyos: doble clic en una para poner 2 ejércitos ahí. Después terminá el turno.'
+        : 'Terminá el turno cuando quieras.';
+    }
     case STATUS.IDLE:
       return 'Esperá tu turno.';
     default:
@@ -339,13 +388,14 @@ function renderPlayers(myTurn) {
     const color = PLAYER_COLORS[p.color];
     li.classList.toggle('turn', p.numjug === snap.whosTurn);
     li.classList.toggle('me', p.numjug === snap.numjug);
-    li.classList.toggle('out', p.status === STATUS.GAMEOVER);
+    li.classList.toggle('winner', p.numjug === winnerNum);
+    li.classList.toggle('out', p.status === STATUS.GAMEOVER && p.numjug !== winnerNum);
     const dot = document.createElement('span');
     dot.className = 'dot';
     dot.style.background = color?.fill ?? '#bbb';
     const name = document.createElement('span');
     name.className = 'pname';
-    name.textContent = `${p.name}${p.human ? '' : ' 🤖'}${p.numjug === snap.numjug ? ' (vos)' : ''}`;
+    name.textContent = `${p.numjug === winnerNum ? '🏆 ' : ''}${p.name}${p.human ? '' : ' 🤖'}${p.numjug === snap.numjug ? ' (vos)' : ''}`;
     const stats = document.createElement('span');
     stats.className = 'stats';
     if (p.countries >= 0) stats.textContent = `${p.countries} países · ${p.armies} ej. · ${p.cards} tarj.`;
@@ -376,7 +426,8 @@ function renderDice() {
   const d = snap.dice;
   const key = JSON.stringify(d);
   const box = $('#dice');
-  if (d.src < 0 || key === lastDice) return;
+  // with fog of war one of the two countries may be hidden (-1), not both
+  if ((d.src < 0 && d.dst < 0) || d.srcDice[0] === 0 || key === lastDice) return;
   lastDice = key;
   const faces = board.themeAssets.dice;
   const row = (label, values, cls) => {
@@ -395,34 +446,50 @@ function renderDice() {
   box.hidden = false;
 }
 
+// Card buttons are kept between renders (keyed by country), otherwise a
+// double click would land on a different element than its first click.
+const cardButtons = new Map();
+
 function renderCards(s) {
   const mine = snap.countries.filter((c) => c.card.owner === snap.numjug);
   $('#cards-panel').hidden = mine.length === 0;
   for (const id of [...selectedCards]) if (!mine.some((c) => c.id === id)) selectedCards.delete(id);
 
   const imgs = board.themeAssets.cards;
-  $('#cards').replaceChildren(...mine.map((c) => {
-    const b = document.createElement('button');
-    b.className = 'tcard';
+  const wanted = new Set(mine.map((c) => c.id));
+  for (const [id, b] of cardButtons) {
+    if (!wanted.has(id)) {
+      b.remove();
+      cardButtons.delete(id);
+    }
+  }
+  for (const c of mine) {
+    let b = cardButtons.get(c.id);
+    if (!b) {
+      b = document.createElement('button');
+      b.className = 'tcard';
+      b.dataset.country = String(c.id);
+      b.append(document.createElement('img'), document.createElement('span'));
+      b.onclick = () => {
+        if (selectedCards.has(c.id)) selectedCards.delete(c.id);
+        else if (selectedCards.size < 3) selectedCards.add(c.id);
+        scheduleRender();
+      };
+      b.ondblclick = () => client.cardArmies(c.id);
+      cardButtons.set(c.id, b);
+      $('#cards').append(b);
+    }
+    const img = b.querySelector('img');
+    const src = imgs[c.card.kind] ?? '';
+    if (img.getAttribute('src') !== src) img.src = src;
+    img.alt = '';
+    b.querySelector('span').textContent = countryName(c.id);
     b.classList.toggle('picked', selectedCards.has(c.id));
     b.classList.toggle('used', c.card.used);
-    const img = document.createElement('img');
-    img.src = imgs[c.card.kind] ?? '';
-    img.alt = '';
-    const label = document.createElement('span');
-    label.textContent = countryName(c.id);
-    b.append(img, label);
     b.title = c.owner === snap.numjug && !c.card.used
       ? 'Clic para elegirla para canje. Doble clic: poner 2 ejércitos en este país.'
       : 'Clic para elegirla para canje.';
-    b.onclick = () => {
-      if (selectedCards.has(c.id)) selectedCards.delete(c.id);
-      else if (selectedCards.size < 3) selectedCards.add(c.id);
-      scheduleRender();
-    };
-    b.ondblclick = () => client.cardArmies(c.id);
-    return b;
-  }));
+  }
   $('#exchange').disabled = selectedCards.size !== 3 || !placing(s);
 }
 
@@ -444,6 +511,9 @@ function wireButtons() {
   $('#regroup').onclick = () => client.startRegroup();
   $('#get-card').onclick = () => client.getCard();
   $('#end-turn').onclick = () => client.endTurn();
+  $('#surrender').onclick = () => {
+    if (confirm('¿Seguro que querés rendirte? Quedás afuera de la partida.')) client.surrender();
+  };
   $('#exchange').onclick = () => {
     const [a, b, c] = selectedCards;
     if (client.exchange(a, b, c)) selectedCards.clear();

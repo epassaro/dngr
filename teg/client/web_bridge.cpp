@@ -32,6 +32,10 @@ EM_JS(void, js_client_send, (char const *data, int len), {
 	Module.onSend(UTF8ToString(data, len));
 });
 
+EM_JS(void, js_client_event, (char const *name), {
+	if(Module.onEvent) Module.onEvent(UTF8ToString(name));
+});
+
 namespace teg::client
 {
 
@@ -44,6 +48,11 @@ QueueTransport *g_transport;
 ClientState *web_client_state()
 {
 	return g_state;
+}
+
+void web_event(char const *name)
+{
+	js_client_event(name);
 }
 
 void web_attach_transport(ClientState& state)

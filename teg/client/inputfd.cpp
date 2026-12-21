@@ -32,6 +32,9 @@
 
 #include "parser.h"
 #include "fcintl.h"
+#ifdef __EMSCRIPTEN__
+#include "web_bridge.h"
+#endif
 #include "protocol.h"
 #include "client.h"
 
@@ -140,6 +143,10 @@ TEG_STATUS clitok_serverfull(ClientState& state, char *str)
 /* the game is already started. you cant join it */
 TEG_STATUS clitok_started(ClientState& state, char *)
 {
+#ifdef __EMSCRIPTEN__
+	/* let the page offer to join as an observer */
+	web_event("gameInProgress");
+#endif
 	textmsg(state, M_ERR,
 	        _("The game has already started. Try connecting as an observer."));
 	teg_disconnect(state);

@@ -26,6 +26,7 @@
 #include <string>
 
 #include "../../common/common.h"
+#include "../../common/fcintl.h"
 #include "../../common/missions.h"
 #include "../../common/tarjeta.h"
 #include "../client.h"
@@ -175,6 +176,19 @@ void build_snapshot()
 	j.key("perCountry").open('[');
 	for(int n: s.fichas.countries) {
 		j.item().num(n);
+	}
+	j.close(']');
+	// Continents whose bonus armies must be placed inside them.
+	j.key("continents").open('[');
+	for(int i = 0; i < CONT_CANT; i++) {
+		if(s.fichas.wanted_continents & (1 << i)) {
+			j.item().open('{');
+			j.key("id").num(i);
+			j.key("name").str(_(s.game.common.conts[i].name));
+			j.key("required").num(s.game.common.conts[i].fichas_x_cont);
+			j.key("placed").num(s.fichas.continents[i]);
+			j.close('}');
+		}
 	}
 	j.close(']');
 	j.close('}');
@@ -424,6 +438,26 @@ EMSCRIPTEN_KEEPALIVE char const *teg_client_snapshot()
 	return g_snapshot.c_str();
 }
 
+/// JSON array: for each country, the ids of its neighbours. Valid until the next call.
+EMSCRIPTEN_KEEPALIVE char const *teg_client_adjacency()
+{
+	static std::string text;
+	Json j;
+	j.open('[');
+	for(int a = 0; a < static_cast<int>(COUNTRIES_CANT); a++) {
+		j.item().open('[');
+		for(int b = 0; b < static_cast<int>(COUNTRIES_CANT); b++) {
+			if(a != b && countries_eslimitrofe(a, b)) {
+				j.item().num(b);
+			}
+		}
+		j.close(']');
+	}
+	j.close(']');
+	text = j.text();
+	return text.c_str();
+}
+
 /// Connect (the page has already opened the channel to the host).
 EMSCRIPTEN_KEEPALIVE int teg_client_connect(char const *name, int observer)
 {
@@ -601,10 +635,11 @@ EMSCRIPTEN_KEEPALIVE void teg_client_request_scores()
 	out_scores(*g_state);
 }
 
-EMSCRIPTEN_KEEPALIVE char const *teg_client_mission_text()
+/// Text of mission \p number (-1: this player's secret mission).
+EMSCRIPTEN_KEEPALIVE char const *teg_client_mission_text(int number)
 {
 	static std::string text;
-	text = missions_get_name(g_state->game.common, g_state->game.secret_mission);
+	text = missions_get_name(g_state->game.common, number < 0 ? g_state->game.secret_mission : number);
 	return text.c_str();
 }
 

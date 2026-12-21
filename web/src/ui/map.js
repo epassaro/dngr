@@ -89,6 +89,7 @@ export class BoardView extends EventTarget {
     this.height = theme.height || board.naturalHeight;
     this.stage.style.width = `${this.width}px`;
     this.stage.style.height = `${this.height}px`;
+    this.container.style.setProperty('--board-ratio', `${this.width} / ${this.height}`);
 
     const images = await Promise.all(theme.countries.map((c) => loadImage(c.file)));
     images.forEach((img, id) => {
@@ -120,15 +121,36 @@ export class BoardView extends EventTarget {
 
     this.stage.onpointermove = (e) => this.#setHover(this.#hit(e));
     this.stage.onpointerleave = () => this.#setHover(-1);
-    this.stage.onclick = (e) => this.#click(e, true);
+    this.stage.onclick = (e) => {
+      if (this.longPressed) {
+        this.longPressed = false; // the press already acted as a right click
+        return;
+      }
+      this.#click(e, true);
+    };
     this.stage.oncontextmenu = (e) => {
       e.preventDefault();
-      this.#click(e, false);
+      if (e.pointerType !== 'touch' && !this.longPressed) this.#click(e, false);
     };
+    // Touch screens have no right click: a long press does the same.
+    this.stage.onpointerdown = (e) => {
+      if (e.pointerType !== 'touch') return;
+      this.longPressed = false;
+      clearTimeout(this.pressTimer);
+      this.pressTimer = setTimeout(() => {
+        this.longPressed = true;
+        navigator.vibrate?.(20);
+        this.#click(e, false);
+      }, 500);
+    };
+    const cancelPress = () => clearTimeout(this.pressTimer);
+    this.stage.onpointerup = cancelPress;
+    this.stage.onpointercancel = cancelPress;
     this.#fit();
   }
 
   countryName(id) {
+    if (id < 0) return 'país oculto'; // fog of war
     return this.theme?.countries[id]?.name ?? `#${id}`;
   }
 

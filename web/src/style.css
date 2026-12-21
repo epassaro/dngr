@@ -68,8 +68,12 @@ label.inline { display: flex; gap: .4rem; align-items: center; margin: .3rem 0; 
   body { overflow: auto; height: auto; }
   .screen { height: auto; min-height: 100vh; }
   .layout { grid-template-columns: 1fr; }
-  .map { height: 60vh; }
+  /* as tall as the board needs (the page sets --board-ratio per theme) */
+  .map { height: auto; aspect-ratio: var(--board-ratio, 860 / 520); }
   .side { border-left: 0; }
+  .topbar { flex-wrap: wrap; gap: .4rem .6rem; padding: .4rem .6rem; }
+  .topbar .phase { order: 10; flex-basis: 100%; font-size: .9rem; }
+  .topbar button, .topbar select { padding: .3rem .5rem; font-size: .85rem; }
 }
 
 /* Board */
@@ -96,6 +100,7 @@ label.inline { display: flex; gap: .4rem; align-items: center; margin: .3rem 0; 
 .players li { display: grid; grid-template-columns: 14px 1fr; column-gap: .5rem; padding: .3rem .4rem; border-radius: 6px; }
 .players li.turn { background: #fbe9d7; }
 .players li.out { opacity: .45; text-decoration: line-through; }
+.players li.winner .pname { font-weight: 700; }
 .players .dot { width: 14px; height: 14px; border-radius: 50%; border: 1px solid #0005; margin-top: 2px; }
 .players .stats { grid-column: 2; font-size: .8rem; color: var(--muted); }
 .players li.me .pname { font-weight: 600; }
@@ -128,3 +133,7 @@ dialog { border: 1px solid var(--line); border-radius: var(--radius); padding: 1
 dialog menu { display: flex; justify-content: flex-end; gap: .5rem; padding: 0; margin: 1rem 0 0; }
 #count { width: 100%; }
 #count-value { font-weight: bold; font-size: 1.2rem; }
+
+#surrender { margin-top: .8rem; font-size: .85rem; }
+button.danger { color: #b3261e; }
+button.danger:hover:not(:disabled) { border-color: #b3261e; }

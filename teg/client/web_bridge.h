@@ -18,4 +18,8 @@ void web_attach_transport(ClientState& state);
 /// The state given to web_attach_transport(), or nullptr.
 ClientState *web_client_state();
 
+/// Tell the page about something it cannot read from the state
+/// (Module.onEvent(name), if the page defines it).
+void web_event(char const *name);
+
 }

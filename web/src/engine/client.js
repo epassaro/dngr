@@ -22,6 +22,7 @@ export class TegClient extends EventTarget {
     const log = options.log ?? (() => {});
     client.module = await createTegClient(withLanguage({
       onGui: (event, args) => client.dispatchEvent(Object.assign(new Event('gui'), { name: event, args })),
+      onEvent: (event) => client.dispatchEvent(Object.assign(new Event('gui'), { name: event, args: {} })),
       onSend: (text) => {
         if (client.link) later(() => client.link?.send(text));
       },
@@ -58,8 +59,15 @@ export class TegClient extends EventTarget {
     return JSON.parse(this.module.UTF8ToString(this.module._teg_client_snapshot()));
   }
 
-  missionText() {
-    return this.module.UTF8ToString(this.module._teg_client_mission_text());
+  /** For each country id, the ids of its neighbours (fixed for the whole game). */
+  adjacency() {
+    this.neighbours ??= JSON.parse(this.module.UTF8ToString(this.module._teg_client_adjacency()));
+    return this.neighbours;
+  }
+
+  /** Text of mission \p number; without argument, this player's secret mission. */
+  missionText(number = -1) {
+    return this.module.UTF8ToString(this.module._teg_client_mission_text(number));
   }
 
   chooseColor(color) { this.module._teg_client_choose_color(color); }
