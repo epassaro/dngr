@@ -71,6 +71,62 @@ export async function loadTheme(base) {
   };
 }
 
+// Distance from the counter's centre to the top of the name below it, in board pixels.
+const LABEL_GAP = 12;
+
+/** Distance (in pixels) from each pixel of a shape to its edge: chamfer 3-4 transform. */
+function distanceMap(alpha, w, h) {
+  const INF = 1e9;
+  const d = new Float32Array(w * h);
+  for (let i = 0; i < w * h; i++) d[i] = alpha[i * 4 + 3] > 40 ? INF : 0;
+  const at = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? 0 : d[y * w + x]);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      if (d[i]) d[i] = Math.min(d[i], at(x - 1, y) + 3, at(x, y - 1) + 3, at(x - 1, y - 1) + 4, at(x + 1, y - 1) + 4);
+    }
+  }
+  for (let y = h - 1; y >= 0; y--) {
+    for (let x = w - 1; x >= 0; x--) {
+      const i = y * w + x;
+      if (d[i]) d[i] = Math.min(d[i], at(x + 1, y) + 3, at(x, y + 1) + 3, at(x + 1, y + 1) + 4, at(x - 1, y + 1) + 4);
+    }
+  }
+  for (let i = 0; i < d.length; i++) d[i] /= 3;
+  return d;
+}
+
+/**
+ * Where a country's army counter goes. With \p nameWidth, the counter and a
+ * horizontal name of that width below it must both fit; returns null if they
+ * do not. Without it, the point deepest inside the shape.
+ */
+function bestSpot(dist, w, h, nameWidth = 0) {
+  const at = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? 0 : dist[Math.round(y) * w + Math.round(x)]);
+  const half = nameWidth / 2;
+  const nameY = LABEL_GAP + 4; // from the counter's centre to the name's middle
+  let best = null, bestScore = -1;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const here = at(x, y);
+      if (here < 1) continue;
+      let score = here;
+      if (nameWidth) {
+        // the whole name inside: middle, ends and quarter points
+        const ends = Math.min(at(x - half + 2, y + nameY), at(x + half - 2, y + nameY));
+        const mid = Math.min(at(x, y + nameY), at(x - half / 2, y + nameY), at(x + half / 2, y + nameY));
+        if (ends < 1 || mid < 2) continue;
+        score = Math.min(here, mid * 1.3, ends * 3);
+      }
+      if (score > bestScore) {
+        bestScore = score;
+        best = { x, y };
+      }
+    }
+  }
+  return best;
+}
+
 export class BoardView extends EventTarget {
   constructor(container) {
     super();
@@ -126,8 +182,6 @@ export class BoardView extends EventTarget {
 
       const army = document.createElement('div');
       army.className = 'army';
-      army.style.left = `${c.x + (img.naturalWidth + c.armyX) / 2}px`;
-      army.style.top = `${c.y + (img.naturalHeight + c.armyY) / 2}px`;
 
       // Alpha mask for exact hit testing on the irregular shapes.
       const canvas = document.createElement('canvas');
@@ -136,6 +190,18 @@ export class BoardView extends EventTarget {
       const ctx = canvas.getContext('2d', { willReadFrequently: true });
       ctx.drawImage(img, 0, 0);
       const alpha = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+      let area = 0;
+      for (let i = 3; i < alpha.length; i += 4) if (alpha[i] > 40) area++;
+
+      // Where the counter goes: themes without lettering (ours) get the best spot of
+      // each shape (refined once the names are known, see #placeLabels); the others
+      // keep the artist's.
+      const dist = distanceMap(alpha, img.naturalWidth, img.naturalHeight);
+      const spot = c.label
+        ? bestSpot(dist, img.naturalWidth, img.naturalHeight)
+        : { x: (img.naturalWidth + c.armyX) / 2, y: (img.naturalHeight + c.armyY) / 2 };
+      army.style.left = `${c.x + spot.x}px`;
+      army.style.top = `${c.y + spot.y}px`;
 
       let label = null;
       if (c.label) {
@@ -149,7 +215,8 @@ export class BoardView extends EventTarget {
         label.textContent = c.name;
       }
 
-      this.items.push({ id, el, army, label, x: c.x, y: c.y, w: img.naturalWidth, h: img.naturalHeight, alpha });
+      this.items.push({ id, el, army, label, x: c.x, y: c.y, w: img.naturalWidth, h: img.naturalHeight, alpha, area, dist,
+        deepest: { x: c.x + spot.x, y: c.y + spot.y }, marker: { x: c.x + spot.x, y: c.y + spot.y } });
     });
     this.stage.append(
       ...this.items.map((i) => i.el),
@@ -219,74 +286,107 @@ export class BoardView extends EventTarget {
     for (const it of this.items) {
       const c = this.theme?.countries[it.id];
       if (!it.label || !c?.label) continue;
-      const angle = (c.label.angle > 80 ? c.label.angle - 180 : c.label.angle) * Math.PI / 180;
       const w = it.label.offsetWidth;
       const h = it.label.offsetHeight;
       if (!w) continue;
-      const ux = Math.cos(angle), uy = Math.sin(angle);   // along the text
-      const nx = -uy, ny = ux;                             // across it
-      const marker = {
-        x: c.x + (it.w + c.armyX) / 2,
-        y: c.y + (it.h + c.armyY) / 2,
-      };
+      const tilted = (c.label.angle > 80 ? c.label.angle - 180 : c.label.angle) * Math.PI / 180;
+      // the counter: where it and the name below it both fit, else the deepest point
+      const fit = bestSpot(it.dist, it.w, it.h, w);
+      const marker = fit ? { x: c.x + fit.x, y: c.y + fit.y } : it.deepest;
+      it.marker = marker;
+      it.army.style.left = `${marker.x}px`;
+      it.army.style.top = `${marker.y}px`;
       const home = { x: c.x + c.label.x, y: c.y + c.label.y };
 
-      // distance from the counter's centre to the label box centred at p
-      const clearOf = (p, scale) => {
+      // a label box: centre p, angle a, scale k
+      const axes = (a) => ({ ux: Math.cos(a), uy: Math.sin(a), nx: -Math.sin(a), ny: Math.cos(a) });
+      const clearOf = (p, a, k) => {
+        const { ux, uy, nx, ny } = axes(a);
         const dx = marker.x - p.x, dy = marker.y - p.y;
-        const along = Math.abs(dx * ux + dy * uy) - (w * scale) / 2;
-        const across = Math.abs(dx * nx + dy * ny) - (h * scale) / 2;
+        const along = Math.abs(dx * ux + dy * uy) - (w * k) / 2;
+        const across = Math.abs(dx * nx + dy * ny) - (h * k) / 2;
         return Math.hypot(Math.max(0, along), Math.max(0, across)) >= R;
       };
-      // share of the label box that lies on the country's own pixels
-      const inside = (p, scale) => {
+      // share of the box that lies on the country's own pixels
+      const inside = (p, a, k) => {
+        const { ux, uy, nx, ny } = axes(a);
         let n = 0, ok = 0;
         for (let i = -2; i <= 2; i++) {
           for (const j of [-1, 0, 1]) {
-            const x = Math.round(p.x + ux * i * (w * scale) / 4 + nx * j * (h * scale) / 2.5 - c.x);
-            const y = Math.round(p.y + uy * i * (w * scale) / 4 + ny * j * (h * scale) / 2.5 - c.y);
+            const x = Math.round(p.x + ux * i * (w * k) / 4 + nx * j * (h * k) / 2.5 - c.x);
+            const y = Math.round(p.y + uy * i * (w * k) / 4 + ny * j * (h * k) / 2.5 - c.y);
             n++;
             if (x >= 0 && y >= 0 && x < it.w && y < it.h && it.alpha[(y * it.w + x) * 4 + 3] > 40) ok++;
           }
         }
         return ok / n;
       };
+      // positions around the original one, nearest first
+      const around = function* (a, max) {
+        const { ux, uy, nx, ny } = axes(a);
+        const dirs = [[nx, ny], [-nx, -ny], [ux, uy], [-ux, -uy], [nx + ux, ny + uy], [nx - ux, ny - uy], [-nx + ux, -ny + uy], [-nx - ux, -ny - uy]];
+        for (let d = 2; d <= max; d += 2) {
+          for (const [ax, ay] of dirs) {
+            const k = d / Math.hypot(ax, ay);
+            yield { x: home.x + ax * k, y: home.y + ay * k };
+          }
+        }
+      };
 
+      // the smallest islands (Java, Borneo, Sumatra: under 1100 board pixels; the next
+      // country, Chile, has 1233)
+      const tiny = it.area < 1100;
       let best = null;
-      if (!clearOf(home, 1)) {
-        for (const scale of [1, 0.85, 0.7]) {
-          for (let d = 2; d <= 40 && !best; d += 2) {
-            for (const [ax, ay] of [[nx, ny], [-nx, -ny], [ux, uy], [-ux, -uy], [nx + ux, ny + uy], [nx - ux, ny - uy], [-nx + ux, -ny + uy], [-nx - ux, -ny - uy]]) {
-              const k = d / Math.hypot(ax, ay);
-              const p = { x: home.x + ax * k, y: home.y + ay * k };
-              if (clearOf(p, scale) && inside(p, scale) >= 0.9) {
-                best = { p, scale };
-                break;
-              }
+
+      // 1. preferred: horizontal, just below the army counter, inside the country
+      //    (nudged sideways or a little lower if needed)
+      const below = function* () {
+        for (const dy of [0, 2, 4, 6]) {
+          for (const dx of [0, -3, 3, -6, 6, -9, 9, -12, 12]) {
+            yield { x: marker.x + dx, y: marker.y + LABEL_GAP + h / 2 + dy };
+          }
+        }
+      };
+      if (fit) best = { p: { x: marker.x, y: marker.y + LABEL_GAP + h / 2 }, a: 0, k: 1 };
+      // otherwise: fully inside first; then allowing a little of it over the border
+      for (const [k, share] of best ? [] : [[1, 0.85], [0.9, 0.85]]) {
+        for (const p of below()) {
+          if (inside(p, 0, k) >= share) {
+            best = { p, a: 0, k };
+            break;
+          }
+        }
+        if (best) break;
+      }
+      // 2. the smallest islands: below the counter anyway, over the sea if need be
+      if (!best && tiny) best = { p: { x: marker.x, y: marker.y + LABEL_GAP + h / 2 }, a: 0, k: 1, outside: true };
+
+      // 3. otherwise (long thin countries like Chile): the original angle, clear of the counter
+      if (!best && !clearOf(home, tilted, 1)) {
+        for (const k of [1, 0.85]) {
+          for (const p of around(tilted, 40)) {
+            if (clearOf(p, tilted, k) && inside(p, tilted, k) >= 0.9) {
+              best = { p, a: tilted, k };
+              break;
             }
           }
           if (best) break;
         }
-        // thin islands: the name goes out to the sea, beside the counter
-        for (let d = 4; d <= 40 && !best; d += 2) {
-          for (const [ax, ay] of [[nx, ny], [-nx, -ny], [ux, uy], [-ux, -uy]]) {
-            const k = d / Math.hypot(ax, ay);
-            const p = { x: home.x + ax * k, y: home.y + ay * k };
-            if (clearOf(p, 1)) {
-              best = { p, scale: 1, outside: true };
-              break;
-            }
-          }
-        }
       }
       const p = best?.p ?? home;
-      const scale = best?.scale ?? 1;
+      const angle = best?.a ?? tilted;
+      const k = best?.k ?? 1;
       it.label.style.left = `${p.x}px`;
       it.label.style.top = `${p.y}px`;
-      it.label.style.transform = `translate(-50%, -50%) rotate(${angle * 180 / Math.PI}deg) scale(${scale})`;
+      it.label.style.transform = `translate(-50%, -50%) rotate(${angle * 180 / Math.PI}deg) scale(${k})`;
       it.label.classList.toggle('moved', Boolean(best));
       it.label.classList.toggle('outside', Boolean(best?.outside));
     }
+  }
+
+  /** Toggle class \p cls on the countries for which \p test(country) holds. */
+  mark(cls, test, snapshot) {
+    for (const it of this.items) it.el.classList.toggle(cls, Boolean(test(snapshot.countries[it.id])));
   }
 
   countryName(id) {

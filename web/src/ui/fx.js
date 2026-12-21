@@ -156,6 +156,15 @@ export class BoardFx {
     setTimeout(() => el.remove(), 1100);
   }
 
+  /** A refused click on a country. */
+  shake(id) {
+    const item = this.board.items[id];
+    if (!item || reducedMotion()) return;
+    item.army.classList.remove('shake');
+    void item.army.offsetWidth;
+    item.army.classList.add('shake');
+  }
+
   /** A country changed owner. */
   flash(id) {
     const item = this.board.items[id];

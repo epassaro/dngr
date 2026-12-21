@@ -167,6 +167,13 @@ async function startAsGuest(id, name, observer) {
   link.onHostLost(() => {
     log('El anfitrión cerró la partida.', 'error');
     client.hangup();
+    // a clear notice: the game is over for everyone
+    const dialog = $('#host-lost-dialog');
+    dialog.onclose = () => {
+      if (dialog.returnValue === 'home') location.href = location.pathname;
+    };
+    dialog.returnValue = '';
+    if (!dialog.open) dialog.showModal();
   });
   await showGame(client, { host: false });
   const send = { send: (t) => link.send(t) };
@@ -276,7 +283,17 @@ async function showGame(c, { host }) {
 
   // Placing armies changes the state without any event from the engine: redraw.
   board.addEventListener('country', (e) => {
-    const before = client.snapshot().placing.total;
+    const now = client.snapshot();
+    // continent armies must go to their continent: do not let them be spent elsewhere
+    if (e.primary && placing(now.status) && now.countries[e.country]?.owner === now.numjug) {
+      const blocked = continentBlock(now, e.country);
+      if (blocked) {
+        toasts.show(blocked, { kind: 'bad', ms: 3000 });
+        fx.shake?.(e.country);
+        return;
+      }
+    }
+    const before = now.placing.total;
     client.clickCountry(e.country, e.primary);
     const after = client.snapshot().placing.total;
     if (after > before) sound.place(after);
@@ -525,6 +542,9 @@ function render() {
   // after a game the server resets the map: keep showing how it ended
   const shown = finalBoard && s < STATUS.START ? finalBoard : snap;
   board.render(shown);
+  // where the continent armies still have to go
+  const owedIds = placing(s) ? new Set(owedContinents(snap).map((c) => c.id)) : new Set();
+  board.mark('needs', (c) => c.owner === snap.numjug && owedIds.has(c.continent), shown);
   animateChanges(shown);
 
   // Phase line
@@ -585,16 +605,44 @@ function cardRefusal() {
   return null;
 }
 
+/** Continent armies still owed: [{ id, name, missing }] for continents not yet covered. */
+function owedContinents(s) {
+  return s.placing.continents
+    .filter((c) => c.placed < c.required)
+    .map((c) => ({ id: c.id, name: c.name, missing: c.required - c.placed }));
+}
+
+/**
+ * Why adding one army to \p country would leave the continent armies short,
+ * or null if it is fine (the engine only checks this when sending).
+ */
+function continentBlock(s, country) {
+  const owed = owedContinents(s);
+  if (!owed.length) return null;
+  const left = s.placing.wanted - s.placing.total;
+  const continent = s.countries[country].continent;
+  const stillOwed = owed.reduce((n, c) => n + (c.id === continent ? c.missing - 1 : c.missing), 0);
+  if (left - 1 >= stillOwed) return null;
+  const where = owed.map((c) => `${c.missing} en ${c.name}`).join(', ');
+  return left === 1 ? `El que queda es para ${owed[0].name}.` : `Los ${left} que quedan son para tus continentes: ${where}.`;
+}
+
 function hint(s) {
   if (placing(s)) {
     const left = snap.placing.wanted - snap.placing.total;
-    const missing = snap.placing.continents.filter((c) => c.placed < c.required);
-    const conts = snap.placing.continents.length
-      ? ` Por tus continentes: ${snap.placing.continents.map((c) => `al menos ${c.required} en ${c.name} (llevás ${c.placed})`).join(', ')}.`
-      : '';
+    const owed = owedContinents(snap);
+    const owedTotal = owed.reduce((n, c) => n + c.missing, 0);
+    const free = left - owedTotal;
     const [add, remove] = TOUCH ? ['Tocá', 'mantené apretado'] : ['Clic', 'clic derecho'];
-    if (left > 0) return `Te quedan ${left} ejércitos por colocar.${conts} ${add} en tus países para sumar; ${remove} para quitar.`;
-    if (missing.length) return `Ya colocaste todos, pero faltan en ${missing.map((c) => c.name).join(', ')}.${conts} Quitá (${remove}) y ponelos ahí.`;
+    const how = `${add} en tus países para sumar; ${remove} para quitar.`;
+    if (left > 0 && owed.length) {
+      const where = owed.map((c) => `${c.missing} en ${c.name}`).join(', ');
+      return free > 0
+        ? `Te quedan ${left} ejércitos: ${free} donde quieras y ${where} (resaltados). ${how}`
+        : `Te quedan ${left} ejércitos, todos para tus continentes: ${where} (resaltados). ${how}`;
+    }
+    if (left > 0) return `Te quedan ${left} ejércitos por colocar. ${how}`;
+    if (owed.length) return `Faltan ejércitos en ${owed.map((c) => c.name).join(', ')}: quitá (${remove}) de otro país y ponelos ahí.`;
     return 'Listo. Enviá los ejércitos.';
   }
   switch (s) {
@@ -766,7 +814,9 @@ function tradeable(kinds) {
 const cardButtons = new Map();
 
 function renderCards(s) {
-  const mine = snap.countries.filter((c) => c.card.owner === snap.numjug);
+  // only during a game (after a disconnection numjug is -1, like unowned cards)
+  const playing = snap.numjug >= 0 && s >= STATUS.START && s !== STATUS.GAMEOVER;
+  const mine = playing ? snap.countries.filter((c) => c.card.owner === snap.numjug) : [];
   $('#cards-panel').hidden = mine.length === 0;
   for (const id of [...selectedCards]) if (!mine.some((c) => c.id === id)) selectedCards.delete(id);
 

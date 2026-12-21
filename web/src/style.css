@@ -224,6 +224,7 @@ label.inline { display: flex; gap: .4rem; align-items: center; margin: .3rem 0; 
 .log li.system { color: var(--link); }
 .log li.error { color: var(--danger); }
 
+dialog h2 { font-size: 1.15rem; text-transform: none; letter-spacing: 0; color: var(--ink); margin: 0 0 .6rem; }
 dialog { background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius); padding: 1.2rem; max-width: 420px; }
 dialog menu { display: flex; justify-content: flex-end; gap: .5rem; padding: 0; margin: 1rem 0 0; }
 #count { width: 100%; }
@@ -444,3 +445,16 @@ button.act-card { --a: #6a4ba3; }
   :root:not([data-theme="light"]) button.act-regroup { --a: #5fc4b3; }
   :root:not([data-theme="light"]) button.act-card { --a: #b79cf0; }
 }
+
+.home-card #name { text-align: center; font-size: 1.05rem; }
+
+/* countries of continents that still need their armies */
+.stage .country.needs { filter: drop-shadow(0 0 3px #f5b400) drop-shadow(0 0 2px #f5b400) brightness(1.12); animation: needs 1.6s ease-in-out infinite; }
+@keyframes needs { 50% { filter: drop-shadow(0 0 5px #f5b400) drop-shadow(0 0 3px #f5b400) brightness(1.2); } }
+.army.shake { animation: shake .35s ease-in-out; }
+@keyframes shake {
+  0%, 100% { transform: translate(-50%, -50%); }
+  25% { transform: translate(calc(-50% - 3px), -50%); }
+  75% { transform: translate(calc(-50% + 3px), -50%); }
+}
+@media (prefers-reduced-motion: reduce) { .stage .country.needs, .army.shake { animation: none; } }
