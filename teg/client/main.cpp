@@ -46,6 +46,9 @@ int main(int argc, char **argv)
 	using namespace teg::client;
 	dont_run_as_root();
 
+#ifdef __EMSCRIPTEN__
+	static
+#endif
 	ClientState state;
 
 	main_init(state);

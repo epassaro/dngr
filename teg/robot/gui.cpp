@@ -42,6 +42,23 @@
 #include "ai_misc.h"
 #include "state.h"
 
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+#include "web_bridge.h"
+
+/* Replaces the select() timeout branch of gui_main(). Returns the number of
+ * seconds until the next tick is due. */
+extern "C" EMSCRIPTEN_KEEPALIVE int teg_robot_tick()
+{
+	using namespace teg::client;
+	ClientState *state = web_client_state();
+	if(state && state->connection) {
+		out_loque(*state);
+		teg::robot::ai_msg(*state, teg::robot::AI_MSG_MISC, teg::robot::ai_fetch_a_name(*state));
+	}
+	return teg::robot::robot_state().timeout;
+}
+#endif
 
 namespace teg::client::callbacks
 {
@@ -154,6 +171,12 @@ TEG_STATUS gui_main(ClientState& state)
 
 	out_id(state);
 
+#ifdef __EMSCRIPTEN__
+	/* the page feeds server input and calls teg_robot_tick() every
+	 * robot_state().timeout seconds instead of this loop */
+	return TEG_STATUS_SUCCESS;
+#endif
+
 	while(1) {
 		tout.tv_sec =  r::robot_state().timeout;
 		tout.tv_usec = 0;
@@ -184,6 +207,10 @@ TEG_STATUS gui_main(ClientState& state)
 
 TEG_STATUS gui_disconnect(ClientState& state)
 {
+#ifdef __EMSCRIPTEN__
+	EM_ASM(Module.onExit());
+	return TEG_STATUS_CONNCLOSED;
+#endif
 	exit(1);
 	return TEG_STATUS_CONNCLOSED;
 }

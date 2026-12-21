@@ -252,7 +252,7 @@ TEG_STATUS out_scores(ClientState& state)
 {
 	PLAYER_STATUS e = client_status(state);
 
-	if(e >= PLAYER_STATUS_CONNECTED &&  client_fd(state) > 0) {
+	if(e >= PLAYER_STATUS_CONNECTED && state.connection) {
 		state.connection->printf(TOKEN_SCORES"\n");
 		return TEG_STATUS_SUCCESS;
 	}
@@ -264,7 +264,7 @@ TEG_STATUS out_robot(ClientState& state)
 {
 	PLAYER_STATUS e = client_status(state);
 
-	if(e >= PLAYER_STATUS_CONNECTED && e < PLAYER_STATUS_START && client_fd(state) > 0) {
+	if(e >= PLAYER_STATUS_CONNECTED && e < PLAYER_STATUS_START && state.connection) {
 		state.connection->printf(TOKEN_ROBOT"\n");
 		return TEG_STATUS_SUCCESS;
 	}

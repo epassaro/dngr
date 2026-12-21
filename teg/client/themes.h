@@ -25,7 +25,12 @@
 #include <set>
 #include <string>
 
+#ifdef __EMSCRIPTEN__
+/* themes are parsed by the page in the browser build; only the type is needed */
+typedef unsigned char xmlChar;
+#else
 #include <libxml/parser.h>
+#endif
 
 #include "../common/common.h"
 

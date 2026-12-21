@@ -61,6 +61,9 @@ int main(int argc, char **argv_var)
 	int i, quiet=0;
 	char const *option;
 	char const **argv = (char const**) argv_var; // save, since we add more constness here
+#ifdef __EMSCRIPTEN__
+	static
+#endif
 	ClientState state;
 
 	init_nls();

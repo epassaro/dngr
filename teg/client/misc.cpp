@@ -29,7 +29,13 @@
 #include <dirent.h>
 #include <cstring>
 
+#ifdef __EMSCRIPTEN__
+#include <stdlib.h>
+#include "web_bridge.h"
+#define g_get_home_dir() getenv("HOME")
+#else
 #include <glib.h>
+#endif
 
 #include "../common/net.h"
 #include "../common/execute.hpp"
@@ -116,6 +122,11 @@ void game_finalize(ClientState& state)
 TEG_STATUS teg_connect(ClientState& state)
 {
 	if(is_status(state, PLAYER_STATUS_DESCONECTADO)) {
+#ifdef __EMSCRIPTEN__
+		/* the embedding page owns the connection to the server */
+		web_attach_transport(state);
+		return TEG_STATUS_SUCCESS;
+#endif
 
 		/* standar mode */
 		if(! state.game.already_connected) {

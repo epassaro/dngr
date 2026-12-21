@@ -72,6 +72,10 @@ int is_option(const char *option_name, const char *option)
 
 void dont_run_as_root()
 {
+#ifdef __EMSCRIPTEN__
+	/* the browser sandbox reports uid 0; there is no superuser to avoid */
+	return;
+#endif
 	if(getuid()==0 || geteuid()==0) {
 		fprintf(stderr, _("Fatal error: You can't run this program as superuser\n"));
 		fprintf(stderr, _("Try to run it as a different user\n"));

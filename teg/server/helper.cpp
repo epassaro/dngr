@@ -529,6 +529,14 @@ void aux_token_countries(ServerState& state, PSPLAYER pJ, char *buf, int buflen)
 	buf[buflen]=0;
 }
 
+#ifdef __EMSCRIPTEN__
+TEG_STATUS web_launch_robot(std::shared_ptr<Transport>& robot_connection);
+
+TEG_STATUS launch_robot(ServerState& state, std::shared_ptr<Transport>& robot_connection, char const *mode)
+{
+	return web_launch_robot(robot_connection);
+}
+#else
 TEG_STATUS launch_robot(ServerState& state, std::shared_ptr<Transport>& robot_connection, char const *mode)
 {
 	pid_t pid;
@@ -588,5 +596,6 @@ TEG_STATUS launch_robot(ServerState& state, std::shared_ptr<Transport>& robot_co
 
 	return TEG_STATUS_SUCCESS;
 }
+#endif
 
 }

@@ -31,17 +31,20 @@
 #include <stdbool.h>
 #include <assert.h>
 #include <unistd.h>
+#include <time.h>
+
+#ifndef __EMSCRIPTEN__
 #include <libxml/xmlmemory.h>
 #include <libxml/parser.h>
 #include <glib.h>
-#include <time.h>
 
 #include "../common/xml_support.h"
+#endif
 #include "server.h"
 #include "xmlscores.h"
 #include "scores.h"
 
-#ifndef xmlChildrenNode
+#if !defined(__EMSCRIPTEN__) && !defined(xmlChildrenNode)
 #define xmlChildrenNode childs
 #define xmlRootNode root
 #endif
@@ -49,6 +52,17 @@
 namespace teg::server
 {
 
+#ifdef __EMSCRIPTEN__
+// The browser build keeps the high scores only in memory.
+TEG_STATUS xmlscores_load(ServerState& state)
+{
+	return TEG_STATUS_ERROR;
+}
+
+void xmlscores_save(ServerState& state)
+{
+}
+#else
 static bool parseScore(xmlDocPtr doc, xmlNodePtr cur, PSCORES ret)
 {
 	xmlChar *val;
@@ -202,6 +216,7 @@ void xmlscores_save(ServerState& state)
 	xmlSaveFile(filename, doc);
 	xmlFreeDoc(doc);
 }
+#endif
 
 /* creates a new node with the correct values */
 static void new_score_node(PSPLAYER pJ, PSCORES pS)
