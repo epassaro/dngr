@@ -22,4 +22,8 @@ ClientState *web_client_state();
 /// (Module.onEvent(name), if the page defines it).
 void web_event(char const *name);
 
+/// Level (M_INF, M_MSG, M_IMP, M_ERR) of the message being shown.
+void web_set_text_level(int level);
+int web_text_level();
+
 }

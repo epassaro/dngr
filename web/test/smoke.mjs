@@ -95,7 +95,7 @@ function finish(s) {
 
 client.addEventListener('gui', (e) => {
   events.set(e.name, (events.get(e.name) ?? 0) + 1);
-  if (e.name === 'text') log('[text]', e.args.text);
+  if (e.name === 'text') log(`[text ${e.args.level}]`, e.args.text);
   if (e.name === 'disconnect') fail('disconnected');
   if (e.name === 'connected') {
     const color = e.args.freeColors.findIndex(Boolean);

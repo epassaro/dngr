@@ -1,0 +1,124 @@
+# Rioplatense adjustments for the web version, applied on top of teg/po/es.po
+# by gen_i18n.py. The original catalog uses "usted" and a neutral register;
+# here the player is addressed with "vos", as in the rest of the interface.
+# Messages that the page shows as short notices drop the "Error, " prefix.
+#
+# Only player-visible messages are listed. Spelling fixes that apply to the
+# original translation go to teg/po/es.po instead.
+
+msgid "Error, It's not the time to attack"
+msgstr "No es momento de atacar."
+
+msgid "Error, '%s' must have at least 2 armies"
+msgstr "Para atacar desde %s necesitás al menos 2 ejércitos ahí."
+
+msgid "Error, '%s' isnt one of your countries"
+msgstr "%s no es tuyo."
+
+msgid "Error, '%s' isnt frontier with '%s'"
+msgstr "%s no limita con %s."
+
+msgid "Error, you cant attack your own countries ('%s')"
+msgstr "No podés atacar un país tuyo (%s)."
+
+msgid "Error, unexpected error in attack_click(). Report this bug!"
+msgstr "Error inesperado al atacar (attack_click). ¡Avisanos!"
+
+msgid "Error, make sure to select the countries first."
+msgstr "Primero elegí los países."
+
+msgid "Error, its not the moment to exchange the cards"
+msgstr "No es momento de canjear tarjetas."
+
+msgid "Error, the cards must be all equal, or all different"
+msgstr "Las tarjetas tienen que ser todas iguales o todas distintas."
+
+msgid "Error, the 2 armies where placed before"
+msgstr "Ya pusiste los 2 ejércitos de esa tarjeta."
+
+msgid "Error, it's not the time to put 2 armies."
+msgstr "No es momento de poner los 2 ejércitos de la tarjeta."
+
+msgid "Error, you cant add armies now"
+msgstr "Ahora no podés poner ejércitos."
+
+msgid "Error, you cant put more than %d armies"
+msgstr "No podés poner más de %d ejércitos."
+
+msgid "Error, you cant sub armies now"
+msgstr "Ahora no podés quitar ejércitos."
+
+msgid "Error, its not the time to send armies"
+msgstr "No es momento de enviar ejércitos."
+
+msgid "Error, put the correct number of armies"
+msgstr "Poné la cantidad correcta de ejércitos."
+
+msgid "Error, its not the moment to send your armies"
+msgstr "No es momento de enviar tus ejércitos."
+
+msgid "Error in start. Are there at least 2 players?"
+msgstr "No se pudo empezar. ¿Hay al menos 2 jugadores?"
+
+msgid "The server is full. Try connecting as an observer"
+msgstr "La partida está llena. Probá entrar como observador."
+
+msgid "The game has already started. Try connecting as an observer."
+msgstr "La partida ya empezó. Probá entrar como observador."
+
+msgid "The game has already started. Connect as an observer."
+msgstr "La partida ya empezó. Entrá como observador."
+
+msgid "Exchanged approved. Now you can place %d more armies!"
+msgstr "Canje aprobado. ¡Ahora podés poner %d ejércitos más!"
+
+msgid "You received card: '%s' and 2 armies where placed there"
+msgstr "Recibiste la tarjeta de %s y se pusieron 2 ejércitos ahí."
+
+msgid "You received card: '%s'"
+msgstr "Recibiste la tarjeta de %s."
+
+msgid "Error, you are already connected"
+msgstr "Ya estás conectado."
+
+msgid "Error, you must be connected"
+msgstr "Tenés que estar conectado."
+
+msgid "Error, it's not the moment to get a card"
+msgstr "No es momento de pedir tarjeta."
+
+msgid "Error, it's not your turn."
+msgstr "No es tu turno."
+
+msgid "Error, the game is not started"
+msgstr "La partida no empezó."
+
+msgid "Error, the game is started so you cant change the type of game"
+msgstr "La partida ya empezó: no se pueden cambiar las opciones."
+
+msgid "Error, It's not the time to regroup"
+msgstr "No es momento de reagrupar."
+
+msgid "Error, '%s' doesnt have any avalaible armies to move"
+msgstr "%s no tiene ejércitos disponibles para mover."
+
+msgid "Error, unexpected error in reagrupe_click(). Report this bug!"
+msgstr "Error inesperado al reagrupar (reagrupe_click). ¡Avisanos!"
+
+msgid "Error, you can't regroup your armies now"
+msgstr "Ahora no podés reagrupar tus ejércitos."
+
+msgid "Error, you cant regroup now."
+msgstr "Ahora no podés reagrupar."
+
+msgid "Successful reconnection. I'm player number:%d"
+msgstr "Volviste a la partida."
+
+msgid "I'm player number:%d"
+msgstr "Ya estás en la partida."
+
+msgid "My color is: %s"
+msgstr "Tu color es %s."
+
+msgid "Player[%d] '%s' is connected with color %s"
+msgstr "Jugador %d: %s entró con el color %s."

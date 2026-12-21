@@ -50,6 +50,10 @@ export async function loadTheme(base) {
       });
     }
   }
+  // labels of the arrows that leave the board (themes made by clean-theme.py)
+  const edges = [...doc.querySelectorAll('edge_label')].map((e) => ({
+    x: num(e, 'x'), y: num(e, 'y'), country: num(e, 'country'),
+  }));
   const card = (type) => {
     const el = doc.querySelector(`cards card[type="${type}"]`);
     return el ? `${base}/${el.textContent.trim()}` : null;
@@ -61,6 +65,7 @@ export async function loadTheme(base) {
     width: screen ? num(screen, 'size_x') : 0,
     height: screen ? num(screen, 'size_y') : 0,
     countries,
+    edges,
     dice: [1, 2, 3, 4, 5, 6].map((n) => `${base}/dice-${n}.png`),
     cards: { 16: card('jocker'), 8: card('balloon'), 4: card('cannon'), 1: card('ship') },
   };
@@ -151,6 +156,15 @@ export class BoardView extends EventTarget {
       ...this.items.filter((i) => i.label).map((i) => i.label),
       ...this.items.map((i) => i.army),
     );
+    this.edgeLabels = theme.edges.map((e) => {
+      const el = document.createElement('div');
+      el.className = 'edge-label';
+      el.style.left = `${e.x}px`;
+      el.style.top = `${e.y}px`;
+      el.dataset.country = String(e.country);
+      this.stage.append(el);
+      return el;
+    });
     if (this.names) this.setNames(this.names);
 
     this.stage.onpointermove = (e) => this.#setHover(this.#hit(e));
@@ -191,6 +205,7 @@ export class BoardView extends EventTarget {
   setNames(names) {
     this.names = names;
     for (const it of this.items) if (it.label) it.label.textContent = names[it.id] ?? '';
+    for (const el of this.edgeLabels ?? []) el.textContent = `a ${names[Number(el.dataset.country)] ?? ''}`;
   }
 
   countryName(id) {

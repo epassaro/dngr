@@ -99,12 +99,14 @@ async function startAsHost(id, name) {
 
   addEventListener('beforeunload', (e) => e.preventDefault());
   const share = $('#share');
+  const label = () => (matchMedia('(max-width: 860px)').matches ? 'Invitar' : 'Copiar link de invitación');
+  share.textContent = label();
   share.hidden = false;
   share.onclick = async () => {
     const url = `${location.origin}${location.pathname}#sala=${id}`;
     await navigator.clipboard.writeText(url);
     share.textContent = '¡Link copiado!';
-    setTimeout(() => { share.textContent = 'Copiar link de invitación'; }, 2000);
+    setTimeout(() => { share.textContent = label(); }, 2000);
   };
   log(`Partida creada. Compartí el link para que se unan (botón arriba a la derecha).`, 'system');
 }
@@ -148,6 +150,10 @@ let colorChoices = null;
 let selectedCards = new Set();
 let lastDice = '';
 let winnerNum = -1;
+/** Countries conquered in my current turn (a card needs at least one). */
+let conquestsThisTurn = 0;
+/** The board as it was when the game ended; shown until the next game starts. */
+let finalBoard = null;
 let sound;
 let toasts;
 let fx;
@@ -193,7 +199,9 @@ async function showGame(c, { host }) {
   const showMute = () => { mute.textContent = sound.muted ? '🔇' : '🔊'; mute.title = sound.muted ? 'Activar sonido' : 'Silenciar'; };
   showMute();
   mute.onclick = () => { sound.setMuted(!sound.muted); showMute(); };
-  const theme = localStorage.getItem('teg-theme') ?? 'TEG';
+  board.setNames(client.snapshot().countries.map((c) => c.name));
+  const stored = localStorage.getItem('teg-theme');
+  const theme = ['ilustrado', 'm2', 'teg_classic'].includes(stored) ? stored : 'ilustrado';
   $('#theme').value = theme;
   await setTheme(theme);
   $('#theme').onchange = () => setTheme($('#theme').value);
@@ -244,22 +252,45 @@ function refreshStatusSoon() {
   }, 400);
 }
 
+// Engine message levels (common/common.h)
+const M_ERR = 8;
+let lastError = { text: '', at: 0 };
+
+/** Engine messages go to the detailed log; only a few reach the main one. */
+function engineText({ text, level }) {
+  detail(text, level === M_ERR ? 'error' : 'info');
+  const s = client.snapshot().status;
+  if (level === M_ERR) {
+    // the same refusal again and again (clicking on) is shown once
+    const now = Date.now();
+    if (text !== lastError.text || now - lastError.at > 3000) toasts.show(escape(text.trim()), { kind: 'bad', ms: 2500 });
+    lastError = { text, at: now };
+  } else if (s < STATUS.START) {
+    // in the lobby: who joins, colours (player numbers start at 0: not shown)
+    log(text.replace(/^Jugador \d+: /, ''), 'info');
+  }
+}
+
 function onGui(e) {
   const a = e.args;
   if (STATUS_EVENTS.has(e.name)) refreshStatusSoon();
   switch (e.name) {
     case 'text':
-      log(a.text);
+      engineText(a);
       break;
-    case 'chat':
-      log(a.text, 'chat', a.name, playerByNum(a.numjug)?.color);
+    case 'chat': {
+      const robot = playerByNum(a.numjug)?.human === false;
+      if (robot) detail(`${a.name}: ${a.text}`, 'chat');
+      if (!robot || $('#robot-chat').checked) log(a.text, 'chat', a.name, playerByNum(a.numjug)?.color);
       break;
+    }
     case 'connected':
       colorChoices = a.freeColors;
       break;
     case 'start':
       colorChoices = null;
       winnerNum = -1;
+      finalBoard = null;
       log('¡Empezó la partida!', 'system');
       if (client.snapshot().withSecretMission) client.requestMission();
       break;
@@ -269,7 +300,7 @@ function onGui(e) {
       break;
     case 'turn': {
       const mine = a.numjug === client.snapshot().numjug;
-      log(mine ? 'Es tu turno.' : `Turno de ${nameOf(a.numjug)}.`, 'system');
+      if (mine) conquestsThisTurn = 0;
       if (mine) {
         toasts.show('<b>¡Es tu turno!</b> Atacá, reagrupá o terminá el turno.', { kind: 'me', ms: 4000 });
         sound.myTurn();
@@ -288,6 +319,11 @@ function onGui(e) {
     case 'dice':
       showCombat();
       break;
+    case 'serverError':
+      if (a.token === 'tarjeta') {
+        toasts.show(`🃏 ${cardRefusal() ?? 'No podés pedir tarjeta ahora.'}`, { kind: 'bad', ms: 5000 });
+      }
+      break;
     case 'moveAfterConquest':
       askCount(`Conquistaste ${countryName(a.dst)}. ¿Cuántos ejércitos más pasás desde ${countryName(a.src)}?`,
         0, a.max, (n) => { if (n > 0) client.moveAfterConquest(a.src, a.dst, n); });
@@ -297,12 +333,10 @@ function onGui(e) {
         1, a.max, (n) => client.regroup(a.src, a.dst, n));
       break;
     case 'card':
-      log(`Recibiste la tarjeta de ${countryName(a.country)}.`, 'system');
       toasts.show(`🃏 Recibiste la tarjeta de <b>${escape(countryName(a.country))}</b>.`, { kind: 'me' });
       sound.chime();
       break;
     case 'exchange':
-      log(`Canje: recibís ${a.armies} ejércitos.`, 'system');
       toasts.show(`🃏 Canjeaste 3 tarjetas por <b>${a.armies} ejércitos</b>.`, { kind: 'me' });
       sound.chime();
       break;
@@ -316,10 +350,12 @@ function onGui(e) {
     case 'winner': {
       const s = client.snapshot();
       winnerNum = a.numjug;
+      finalBoard = s;
       $('#winner-title').textContent = a.numjug === s.numjug ? '¡Ganaste!' : `Ganó ${nameOf(a.numjug)}`;
       $('#winner-text').textContent = s.withSecretMission
         ? `Misión cumplida: ${client.missionText(a.mission)}.`
         : 'Conquistó el mundo.';
+      log(a.numjug === s.numjug ? '¡Ganaste la partida!' : `${nameOf(a.numjug)} ganó la partida.`, 'system');
       $('#winner-dialog').showModal();
       break;
     }
@@ -376,7 +412,10 @@ function animateChanges(s) {
     if (was.owner >= 0 && c.owner >= 0 && c.owner !== was.owner) {
       fx.flash(i);
       const name = escape(countryName(i));
-      if (c.owner === s.numjug) toasts.show(`🚩 ¡Conquistaste <b>${name}</b>!`, { kind: 'good' });
+      if (c.owner === s.numjug) {
+        conquestsThisTurn++;
+        toasts.show(`🚩 ¡Conquistaste <b>${name}</b>!`, { kind: 'good' });
+      }
       else if (was.owner === s.numjug) toasts.show(`${who(c.owner)} te conquistó <b>${name}</b>.`, { kind: 'bad' });
       else toasts.show(`${who(c.owner)} conquistó <b>${name}</b>.`);
       sound.conquest(c.owner === s.numjug);
@@ -404,15 +443,18 @@ function render() {
   const s = snap.status;
   const myTurn = snap.whosTurn === snap.numjug;
 
-  board.render(snap);
-  animateChanges(snap);
+  // after a game the server resets the map: keep showing how it ended
+  const shown = finalBoard && s < STATUS.START ? finalBoard : snap;
+  board.render(shown);
+  animateChanges(shown);
 
   // Phase line
   let phase = PHASES[s] ?? '';
-  if (snap.observer) phase = 'Observando';
+  if (finalBoard && s < STATUS.START) phase = `Partida terminada · ganó ${nameOf(winnerNum)}`;
+  else if (snap.observer) phase = 'Observando';
   else if ((s === STATUS.IDLE || s === STATUS.START || s === STATUS.POSTPLACE1 || s === STATUS.POSTPLACE2
     || s === STATUS.POSTPLACE_CONTINENTS) && snap.whosTurn >= 0 && !myTurn) phase = `Turno de ${nameOf(snap.whosTurn)}`;
-  if (snap.roundNumber > 0) phase += ` · ronda ${snap.roundNumber}`;
+  if (snap.roundNumber > 0) phase = `Ronda ${snap.roundNumber} · ${phase}`;
   $('#phase').textContent = phase;
 
   renderPlayers(myTurn);
@@ -434,9 +476,16 @@ function render() {
   show('#repeat-attack', s === STATUS.ATTACK && snap.attack.src >= 0 && snap.attack.dst >= 0);
   show('#regroup', s === STATUS.ATTACK || s === STATUS.MOVE);
   show('#get-card', s === STATUS.ATTACK || s === STATUS.REGROUP || s === STATUS.MOVE);
+  // known in advance: nothing conquered this turn, or the hand is full
+  const refusal = cardRefusal();
+  const certain = refusal && !refusal.startsWith('Después');
+  $('#get-card').disabled = Boolean(certain);
+  $('#get-card').title = certain ? refusal : '';
   show('#end-turn', attacking(s) || s === STATUS.REGROUP || s === STATUS.CARD);
   $('#hint').textContent = hint(s);
   show('#surrender', s >= STATUS.START && s !== STATUS.GAMEOVER);
+  // hide the row when neither button is there
+  $('.end-row').hidden = $('#end-turn').hidden && $('#surrender').hidden;
 
   // the mission belongs to the game in course only
   if (s < STATUS.START || s === STATUS.GAMEOVER) $('#mission-panel').hidden = true;
@@ -450,6 +499,15 @@ function render() {
 function placementComplete() {
   const p = snap.placing;
   return p.total === p.wanted && p.continents.every((c) => c.placed >= c.required);
+}
+
+/** Why a card cannot be asked for now, as far as this client knows, or null. */
+function cardRefusal() {
+  const cards = snap.countries.filter((c) => c.card.owner === snap.numjug).length;
+  if (cards >= 5) return 'Ya tenés 5 tarjetas, el máximo. Canjeá antes de pedir otra.';
+  if (conquestsThisTurn === 0) return 'Para pedir tarjeta tenés que conquistar al menos un país en este turno.';
+  if (conquestsThisTurn === 1) return 'Después del tercer canje hace falta conquistar 2 países por turno para pedir tarjeta.';
+  return null;
 }
 
 function hint(s) {
@@ -549,6 +607,23 @@ function renderDice() {
   box.hidden = false;
 }
 
+// Card kinds of the engine (common/tarjeta.h) and how they are shown.
+const CARD_KINDS = {
+  1: { icon: '⛵', name: 'galeón' },
+  4: { icon: '💥', name: 'cañón' },
+  8: { icon: '🎈', name: 'globo' },
+  16: { icon: '⭐', name: 'comodín' },
+};
+
+/** Three cards can be exchanged when all equal or all different; jokers match anything. */
+function tradeable(kinds) {
+  if (kinds.length !== 3) return false;
+  const plain = kinds.filter((k) => k !== 16);
+  if (plain.length < 3) return true;
+  const distinct = new Set(plain).size;
+  return distinct === 1 || distinct === 3;
+}
+
 // Card buttons are kept between renders (keyed by country), otherwise a
 // double click would land on a different element than its first click.
 const cardButtons = new Map();
@@ -558,7 +633,6 @@ function renderCards(s) {
   $('#cards-panel').hidden = mine.length === 0;
   for (const id of [...selectedCards]) if (!mine.some((c) => c.id === id)) selectedCards.delete(id);
 
-  const imgs = board.themeAssets.cards;
   const wanted = new Set(mine.map((c) => c.id));
   for (const [id, b] of cardButtons) {
     if (!wanted.has(id)) {
@@ -572,7 +646,7 @@ function renderCards(s) {
       b = document.createElement('button');
       b.className = 'tcard';
       b.dataset.country = String(c.id);
-      b.append(document.createElement('img'), document.createElement('span'));
+      b.innerHTML = '<span class="icon"></span><span class="cname"></span><span class="bonus">+2</span>';
       b.onclick = () => {
         if (selectedCards.has(c.id)) selectedCards.delete(c.id);
         else if (selectedCards.size < 3) selectedCards.add(c.id);
@@ -582,18 +656,24 @@ function renderCards(s) {
       cardButtons.set(c.id, b);
       $('#cards').append(b);
     }
-    const img = b.querySelector('img');
-    const src = imgs[c.card.kind] ?? '';
-    if (img.getAttribute('src') !== src) img.src = src;
-    img.alt = '';
-    b.querySelector('span').textContent = countryName(c.id);
+    const kind = CARD_KINDS[c.card.kind] ?? { icon: '?', name: '' };
+    b.dataset.kind = String(c.card.kind);
+    b.querySelector('.icon').textContent = kind.icon;
+    b.querySelector('.cname').textContent = countryName(c.id);
+    // a card of a country of mine gives 2 armies there, once
+    const bonus = c.owner === snap.numjug && !c.card.used;
+    b.querySelector('.bonus').hidden = !bonus;
     b.classList.toggle('picked', selectedCards.has(c.id));
     b.classList.toggle('used', c.card.used);
-    b.title = c.owner === snap.numjug && !c.card.used
-      ? 'Clic para elegirla para canje. Doble clic: poner 2 ejércitos en este país.'
-      : 'Clic para elegirla para canje.';
+    b.title = `${countryName(c.id)}: ${kind.name}.`
+      + (bonus ? ' Doble clic justo después de pedir tarjeta: 2 ejércitos en este país.' : '')
+      + ' Clic para elegirla para canjear.';
   }
-  $('#exchange').disabled = selectedCards.size !== 3 || !placing(s);
+  const picked = mine.filter((c) => selectedCards.has(c.id)).map((c) => c.card.kind);
+  $('#exchange').disabled = !placing(s) || !tradeable(picked);
+  $('#exchange').title = !placing(s) ? 'Se canjea al colocar ejércitos, al principio de tu turno.'
+    : picked.length !== 3 ? 'Elegí 3 tarjetas.'
+      : tradeable(picked) ? '' : 'Tienen que ser 3 iguales o 3 distintas.';
 }
 
 // --------------------------------------------------------------- controls --
@@ -614,6 +694,17 @@ function wireButtons() {
   $('#regroup').onclick = () => client.startRegroup();
   $('#get-card').onclick = () => client.getCard();
   $('#end-turn').onclick = () => client.endTurn();
+  // the secret mission can be hidden (someone looking, a shared screen)
+  const showMission = (visible) => {
+    localStorage.setItem('teg-mission-hidden', visible ? '0' : '1');
+    $('#mission').hidden = !visible;
+    $('#mission-hidden').hidden = visible;
+    $('#mission-toggle').title = visible ? 'Ocultar la misión' : 'Mostrar la misión';
+    $('#mission-toggle').textContent = visible ? '👁' : '🙈';
+  };
+  showMission(localStorage.getItem('teg-mission-hidden') !== '1');
+  $('#mission-toggle').onclick = () => showMission($('#mission').hidden);
+  $('#mission-hidden button').onclick = () => showMission(true);
   $('#surrender').onclick = () => {
     if (confirm('¿Seguro que querés rendirte? Quedás afuera de la partida.')) client.surrender();
   };
@@ -621,6 +712,8 @@ function wireButtons() {
     const [a, b, c] = selectedCards;
     if (client.exchange(a, b, c)) selectedCards.clear();
   };
+  $('#robot-chat').checked = localStorage.getItem('teg-robot-chat') === '1';
+  $('#robot-chat').onchange = () => localStorage.setItem('teg-robot-chat', $('#robot-chat').checked ? '1' : '0');
   $('#chat-form').onsubmit = (e) => {
     e.preventDefault();
     const text = $('#chat').value.trim();
@@ -647,6 +740,16 @@ function askCount(text, min, max, done) {
   };
   dialog.returnValue = '';
   dialog.showModal();
+}
+
+function detail(text, kind = 'info') {
+  const ol = $('#detail-log');
+  const li = document.createElement('li');
+  li.className = kind;
+  li.textContent = text.trim();
+  ol.append(li);
+  while (ol.children.length > 500) ol.firstChild.remove();
+  if (ol.closest('details').open) ol.scrollTop = ol.scrollHeight;
 }
 
 function log(text, kind = 'info', who = null, color = null) {

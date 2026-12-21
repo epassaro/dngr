@@ -58,7 +58,7 @@ await host.page.click('#add-robot');
 await sleep(1500);
 await host.page.click('#start');
 await sleep(2500);
-check('game started for the remote player', /ronda/.test(await text(ana.page, '#phase')), await text(ana.page, '#phase'));
+check('game started for the remote player', /ronda/i.test(await text(ana.page, '#phase')), await text(ana.page, '#phase'));
 
 // 1. Observer from the start.
 const obs = await open('observer');
@@ -92,7 +92,7 @@ await join(back.page, link, 'Ana');
 await sleep(8000);
 const backPhase = await text(back.page, '#phase');
 const backPlayers = await players(back.page);
-check('player who left can come back', backPlayers.some((p) => p.startsWith('Ana') && p.includes('(vos)')) && /ronda/.test(backPhase),
+check('player who left can come back', backPlayers.some((p) => p.startsWith('Ana') && p.includes('(vos)')) && /ronda/i.test(backPhase),
   `host saw: ${hostSeesAna}; back: ${backPhase}; ${backPlayers.join(', ')}`);
 if (SHOTS) await back.page.screenshot({ path: `${SHOTS}/rejoin.png` });
 if (process.env.VERBOSE) {

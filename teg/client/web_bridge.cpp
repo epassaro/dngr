@@ -55,6 +55,21 @@ void web_event(char const *name)
 	js_client_event(name);
 }
 
+namespace
+{
+int g_text_level = 0;
+}
+
+void web_set_text_level(int level)
+{
+	g_text_level = level;
+}
+
+int web_text_level()
+{
+	return g_text_level;
+}
+
 void web_attach_transport(ClientState& state)
 {
 	g_state = &state;

@@ -50,7 +50,7 @@ $(OUT)/teg-robot.js: $(ROBOT_O) $(CLIENT_O) $(COMMON_O)
 # server/main.cpp keeps game_init() & co. but its main() is replaced by web_main.cpp
 $(OBJ)/server/main.o: CXXFLAGS += -DTEGSERVER_OMIT_MAIN
 
-$(OBJ)/i18n_table.cpp: gen_i18n.py $(LANGS:%=$(SRC)/po/%.po)
+$(OBJ)/i18n_table.cpp: gen_i18n.py $(LANGS:%=$(SRC)/po/%.po) $(wildcard po/*.overrides.po)
 	@mkdir -p $(@D)
 	python3 gen_i18n.py $@ $(LANGS:%=$(SRC)/po/%.po)
 

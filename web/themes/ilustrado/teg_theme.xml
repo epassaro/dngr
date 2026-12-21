@@ -80,4 +80,7 @@
         <country name="Kamtchatka" label_x="29.2" label_y="24.4" label_angle="-15.5" file="Asia_Kamtchatka.png" pos_x="847" pos_y="266" army_x="0" army_y="-20"/>
         <country name="Japon" label_x="32.6" label_y="25.9" label_angle="41.9" file="Asia_Japon.png" pos_x="916" pos_y="297" army_x="-10" army_y="20"/>
 	</continent>
+	<edge_label x="30" y="92" country="48"/>
+	<edge_label x="828" y="60" country="10"/>
+	<edge_label x="48" y="348" country="22"/>
 </teg_theme>

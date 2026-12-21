@@ -22,7 +22,11 @@ export class TegClient extends EventTarget {
     const log = options.log ?? (() => {});
     client.module = await createTegClient(withLanguage({
       onGui: (event, args) => client.dispatchEvent(Object.assign(new Event('gui'), { name: event, args })),
-      onEvent: (event) => client.dispatchEvent(Object.assign(new Event('gui'), { name: event, args: {} })),
+      onEvent: (event) => {
+        // "serverError:<token>": the server refused the request <token>
+        const [name, token] = event.split(':');
+        client.dispatchEvent(Object.assign(new Event('gui'), { name, args: token ? { token } : {} }));
+      },
       onSend: (text) => {
         if (client.link) later(() => client.link?.send(text));
       },

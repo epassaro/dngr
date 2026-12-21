@@ -30,16 +30,17 @@
   <!-- Game -->
   <section id="game" class="screen" hidden>
     <header class="topbar">
-      <strong>TEG</strong>
+      <strong class="brand">TEG</strong>
       <span id="phase" class="phase"></span>
-      <span class="spacer"></span>
+      <div class="topbar-tools">
       <button id="share" class="ghost" hidden>Copiar link de invitación</button>
       <button id="mute" class="ghost" title="Sonido">🔊</button>
-      <select id="theme" title="Tema del mapa">
-        <option value="TEG">Tema TEG</option>
-        <option value="m2">Tema M2</option>
-        <option value="teg_classic">Tema clásico</option>
+      <select id="theme" title="Mapa">
+        <option value="ilustrado">Mapa ilustrado</option>
+        <option value="m2">Mapa M2</option>
+        <option value="teg_classic">Mapa clásico</option>
       </select>
+      </div>
     </header>
 
     <main class="layout">
@@ -82,21 +83,26 @@
             <button id="repeat-attack">Repetir ataque</button>
             <button id="regroup">Reagrupar</button>
             <button id="get-card">Pedir tarjeta</button>
-            <button id="end-turn" class="primary">Terminar turno</button>
           </div>
           <div id="dice" class="dice" hidden></div>
-          <button id="surrender" class="ghost danger">Rendirse</button>
+          <div class="row end-row">
+            <button id="end-turn" class="primary">Terminar turno</button>
+            <button id="surrender" class="danger-fill">Rendirse</button>
+          </div>
         </section>
 
         <section id="mission-panel" class="panel" hidden>
-          <h2>Tu misión</h2>
+          <h2 class="with-tool">Tu misión
+            <button id="mission-toggle" class="ghost tiny" title="Ocultar la misión">👁</button></h2>
           <p id="mission"></p>
+          <p id="mission-hidden" class="muted" hidden><button class="link">Tocá para ver tu misión</button></p>
         </section>
 
         <section id="cards-panel" class="panel" hidden>
           <h2>Tus tarjetas</h2>
           <div id="cards" class="cards"></div>
-          <button id="exchange" disabled>Canjear 3 tarjetas</button>
+          <p class="card-rule">Canje: 3 iguales o 3 distintas. ⭐ sirve para cualquiera.</p>
+          <button id="exchange" disabled>Canjear tarjetas</button>
         </section>
 
         <section class="panel log-panel">
@@ -106,6 +112,11 @@
             <input id="chat" placeholder="Escribí un mensaje…" autocomplete="off">
             <button>Enviar</button>
           </form>
+          <label class="inline small muted"><input type="checkbox" id="robot-chat"> Mostrar mensajes de los robots</label>
+          <details class="detail-log">
+            <summary>Bitácora</summary>
+            <ol id="detail-log" class="log"></ol>
+          </details>
         </section>
       </aside>
     </main>

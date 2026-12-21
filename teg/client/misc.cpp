@@ -274,6 +274,9 @@ TEG_STATUS textmsg(ClientState& state, int level, const char *format, ...)
 	buf[ sizeof(buf) -1 ] = 0;
 
 	if(state.game.msg_show & level) {
+#ifdef __EMSCRIPTEN__
+		web_set_text_level(level); /* the page sorts messages by level */
+#endif
 		callbacks::gui_textmsg(state, buf);
 	}
 	return TEG_STATUS_SUCCESS;

@@ -230,8 +230,9 @@ while (Date.now() - t0 < SECONDS * 1000) {
 }
 
 const s = await snap();
-const log = await page.$$eval('#log li', (els) => els.map((e) => e.textContent));
-const errors = log.filter((t) => /error/i.test(t));
+// engine messages (and its errors) are in the detailed log
+const log = await page.$$eval('#detail-log li', (els) => els.map((e) => e.textContent));
+const errors = await page.$$eval('#detail-log li.error', (els) => els.map((e) => e.textContent));
 const counts = {};
 for (const t of log) {
   for (const [re, name] of [[/recibiste la tarjeta/i, 'card received'], [/canje/i, 'exchange done'],

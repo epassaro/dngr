@@ -224,7 +224,7 @@ void build_snapshot()
 	for(auto const& c: s.game.common.countries) {
 		j.item().open('{');
 		j.key("id").num(c.id);
-		j.key("name").str(c.name);
+		j.key("name").str(_(c.name));
 		j.key("continent").num(c.continente);
 		j.key("owner").num(c.numjug);
 		j.key("armies").num(c.ejercitos);
@@ -272,7 +272,8 @@ TEG_STATUS gui_main(ClientState& state)
 
 TEG_STATUS gui_textmsg(ClientState& state, char *aString)
 {
-	emit("text", Json{}.open('{').key("text").str(aString).close('}'));
+	emit("text", Json{}.open('{').key("text").str(aString).key("level").num(web_text_level()).close('}'));
+	web_set_text_level(0);
 	return TEG_STATUS_SUCCESS;
 }
 

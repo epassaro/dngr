@@ -107,9 +107,49 @@ def clean_country(path_in, path_out):
     return label
 
 
+# Labels of the arrows that leave the board ("A KAMCHATKA"…): box to erase in
+# board coordinates, where to write the new label, and the destination country
+# (id of the game engine, so the page writes its name in the player's language).
+EDGE_LABELS = [
+    {'box': (9, 88, 50, 96), 'x': 30, 'y': 92, 'country': 48},     # Kamchatka
+    {'box': (815, 57, 841, 64), 'x': 828, 'y': 60, 'country': 10},  # Alaska
+    {'box': (33, 344, 64, 352), 'x': 48, 'y': 348, 'country': 22},  # Australia
+]
+
+
+def erase_dark(img, box):
+    """Erase lettering (dark, with a light halo) inside box, filling from the surroundings."""
+    px = img.load()
+    x0, y0, x1, y1 = box
+    cells = [(x, y) for y in range(y0, y1 + 1) for x in range(x0, x1 + 1)]
+    lums = sorted(luminance(px[p]) for p in cells)
+    fill = lums[len(lums) // 2]
+    # dark letters and the light halo drawn around them
+    text = {p for p in cells if luminance(px[p]) < fill - 25 or luminance(px[p]) > fill + 8}
+    text |= {(nx, ny) for (x, y) in text for nx, ny in neighbours(x, y, *img.size)
+             if x0 <= nx <= x1 and y0 <= ny <= y1 and luminance(px[nx, ny]) < fill - 6}
+    known = {p for p in cells if p not in text}
+    todo = set(text)
+    while todo:
+        ring = []
+        for (x, y) in todo:
+            around = [px[n] for n in neighbours(x, y, *img.size) if n in known or not (x0 <= n[0] <= x1 and y0 <= n[1] <= y1)]
+            if len(around) >= 2:
+                ring.append(((x, y), tuple(sum(c[i] for c in around) // len(around) for i in range(4))))
+        if not ring:
+            break
+        for p, colour in ring:
+            px[p] = colour
+            known.add(p)
+            todo.discard(p)
+
+
 def clean_board(path_in, path_out):
-    """Cover the logo of the bottom-left corner with the mirrored opposite corner."""
+    """Cover the logo of the bottom-left corner with the mirrored opposite corner,
+    and erase the labels of the edge arrows."""
     board = Image.open(path_in).convert('RGBA')
+    for label in EDGE_LABELS:
+        erase_dark(board, label['box'])
     w, h = board.size
     mirrored = ImageOps.mirror(board)
     # below the dashed oval line, where the logo is (coordinates of the 860x520 board)
@@ -135,6 +175,8 @@ def main():
         return tag
 
     xml = re.sub(r'<country\b[^>]*>', country, xml)
+    edges = ''.join(f'\t<edge_label x="{e["x"]}" y="{e["y"]}" country="{e["country"]}"/>\n' for e in EDGE_LABELS)
+    xml = xml.replace('</teg_theme>', edges + '</teg_theme>')
     board = re.search(r'<map\b[^>]*file="([^"]+)"', xml).group(1)
     clean_board(os.path.join(src, board), os.path.join(out, board))
 

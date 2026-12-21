@@ -318,6 +318,14 @@ TEG_STATUS clitok_error(ClientState& state, char *str)
 	if(strlen(str)==0) {
 		goto error;
 	}
+#ifdef __EMSCRIPTEN__
+	{
+		/* the page explains refusals (e.g. a card) in its own words */
+		char event[64];
+		snprintf(event, sizeof(event), "serverError:%s", str);
+		web_event(event);
+	}
+#endif
 
 	for(unsigned i = 0; i < NRERRCLITOKENS; i++) {
 		if(strcasecmp(str, err_tokens[i].label)==0) {
