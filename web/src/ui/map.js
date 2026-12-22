@@ -568,5 +568,6 @@ export class BoardView extends EventTarget {
   #click(e, primary) {
     const id = this.#hit(e);
     if (id >= 0) this.dispatchEvent(Object.assign(new Event('country'), { country: id, primary }));
+    else if (primary) this.dispatchEvent(new Event('empty')); // the sea, outside every country
   }
 }

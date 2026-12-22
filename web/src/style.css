@@ -160,8 +160,16 @@ label.inline { display: flex; gap: .4rem; align-items: center; margin: .3rem 0; 
 .stage .country { pointer-events: none; transition: filter .12s; }
 .stage .country.hover { filter: brightness(1.2) drop-shadow(0 0 2px #fff); }
 .stage .country.selected { filter: brightness(1.25) drop-shadow(0 0 3px #fff8a0); }
-.stage .country.src { filter: drop-shadow(0 0 3px #ff2a00) brightness(1.15); }
-.stage .country.dst { filter: drop-shadow(0 0 3px #0040ff) brightness(1.15); }
+/* the country an attack or a regroup starts from: a red outline, pulsing, plain to see */
+.stage .country.src {
+  --o: drop-shadow(1px 0 0 #e8000b) drop-shadow(-1px 0 0 #e8000b) drop-shadow(0 1px 0 #e8000b) drop-shadow(0 -1px 0 #e8000b);
+  z-index: 1; /* over its neighbours, so the whole outline shows (labels and armies stay on top) */
+  filter: brightness(1) var(--o) drop-shadow(0 0 4px #ff2a00); /* the same functions as the pulse, or it jumps */
+  animation: src-pulse 1s ease-in-out infinite;
+}
+@keyframes src-pulse { 50% { filter: brightness(1.12) var(--o) drop-shadow(0 0 10px #ff2a00); } }
+.stage .label, .stage .army, .stage .edge-label { z-index: 2; }
+.stage .country.dst { filter: drop-shadow(0 0 3px #0040ff) brightness(1.15); z-index: 1; } /* whole outline too */
 .army {
   position: absolute;
   transform: translate(-50%, -50%);
@@ -497,7 +505,7 @@ button.act-card { --a: #6a4ba3; }
   25% { transform: translate(calc(-50% - 3px), -50%); }
   75% { transform: translate(calc(-50% + 3px), -50%); }
 }
-@media (prefers-reduced-motion: reduce) { .stage .country.needs, .army.shake { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .stage .country.needs, .stage .country.src, .army.shake { animation: none; } }
 .lobby-players .choosing { margin-left: .45rem; }
 
 /* ---- map editor (?editar) ---- */

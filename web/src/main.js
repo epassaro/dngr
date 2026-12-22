@@ -354,6 +354,13 @@ async function showGame(c, { host }) {
   await setTheme(theme);
   $('#theme').onchange = () => setTheme($('#theme').value);
 
+  // a click outside every country lets go of the chosen one and the combat popup
+  board.addEventListener('empty', clearSelection);
+  $('#map').addEventListener('click', (e) => {
+    if (board.dragged || board.stage.contains(e.target)) return; // a pan, or the board's own click
+    if (e.target.closest('button, .combat, .toast, .lobby-overlay, .banner')) return;
+    clearSelection();
+  });
   // Placing armies changes the state without any event from the engine: redraw.
   board.addEventListener('country', (e) => {
     const now = client.snapshot();
@@ -371,6 +378,10 @@ async function showGame(c, { host }) {
       repeatPair = null;
       fx.closeCombat();
     }
+    // with an attack source chosen, another country of mine becomes the new source
+    // (the engine would take it as the target and refuse it)
+    if (e.primary && now.attack.src >= 0 && e.country !== now.attack.src
+      && now.countries[e.country]?.owner === now.numjug) client.resetAttack();
     const before = now.placing.total;
     client.clickCountry(e.country, e.primary);
     const after = client.snapshot().placing.total;
@@ -599,6 +610,17 @@ function showCombat() {
 /** The attack the combat popup offers to repeat, while it still can be. */
 let repeatPair = null;
 
+/** Lets go of the country an attack or a regroup starts from, and of the combat popup. */
+function clearSelection() {
+  const s = client.snapshot();
+  repeatPair = null;
+  fx.closeCombat();
+  if (s.attack.src >= 0) client.resetAttack();
+  // the engine lets go of a regroup source when it is clicked again
+  else if (s.status === STATUS.REGROUP && s.regroup.src >= 0 && s.regroup.dst < 0) client.clickCountry(s.regroup.src);
+  scheduleRender();
+}
+
 function canRepeat(s, pair = repeatPair) {
   if (!pair || s.status !== STATUS.ATTACK || s.whosTurn !== s.numjug) return false;
   const src = s.countries[pair.src];
@@ -803,7 +825,7 @@ function hint(s) {
       // no buttons for this: after each attack the selection clears by itself,
       // and a second click on the source country deselects it
       return snap.attack.src >= 0
-        ? `Atacás desde ${countryName(snap.attack.src)}: clic en un país vecino enemigo. Clic de nuevo en ${countryName(snap.attack.src)} para elegir otro.`
+        ? `Atacás desde ${countryName(snap.attack.src)}: clic en un país vecino enemigo.`
         : 'Clic en uno de tus países (con 2 o más ejércitos) y después en un país vecino enemigo.';
     case STATUS.MOVE:
       return 'Podés seguir atacando, reagrupar o terminar el turno.';
