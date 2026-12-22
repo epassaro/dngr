@@ -155,12 +155,12 @@ msgstr "finalizando turno"
 #: common/cont.cpp:28 client/themes/teg_classic/translate.c:6
 #: client/themes/m2/translate.c:6
 msgid "South America"
-msgstr "Sur América"
+msgstr "América del Sur"
 
 #: common/cont.cpp:29 client/themes/teg_classic/translate.c:14
 #: client/themes/m2/translate.c:14
 msgid "North America"
-msgstr "Norte América"
+msgstr "América del Norte"
 
 #: common/cont.cpp:30 client/themes/teg_classic/translate.c:26
 #: client/themes/m2/translate.c:26

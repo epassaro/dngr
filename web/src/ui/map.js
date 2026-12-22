@@ -9,7 +9,7 @@ export const PLAYER_COLORS = [
   { fill: '#f5d90a', text: '#000', name: 'amarillo' },
   { fill: '#2457e6', text: '#fff', name: 'azul' },
   { fill: '#454545', text: '#fff', name: 'negro' },
-  { fill: '#ff82ab', text: '#000', name: 'rosa' },
+  { fill: '#c81ea0', text: '#fff', name: 'magenta' },
   { fill: '#27b03a', text: '#000', name: 'verde' },
 ];
 const NEUTRAL = { fill: '#bebebe', text: '#000' };

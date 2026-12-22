@@ -122,3 +122,8 @@ msgstr "Tu color es %s."
 
 msgid "Player[%d] '%s' is connected with color %s"
 msgstr "Jugador %d: %s entró con el color %s."
+
+# The board game's sixth colour is magenta (official rules); the engine's
+# protocol keeps calling it "pink".
+msgid "pink"
+msgstr "magenta"
