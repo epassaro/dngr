@@ -21,6 +21,7 @@
  *   id = teg_server_open()         a peer connected
  *   teg_server_feed(id, ptr, len)  bytes received from that peer
  *   teg_server_hangup(id)          the peer went away
+ *   teg_server_detach_all()        after restoring a saved memory: see below
  *
  * The server talks back through the JavaScript functions declared with
  * EM_JS below, which the embedder supplies on the Module object.
@@ -31,9 +32,11 @@
 #include <cstdlib>
 #include <map>
 #include <memory>
+#include <vector>
 
 #include "../common/queue_transport.h"
 #include "main.h"
+#include "player.h"
 #include "server.h"
 
 EM_JS(void, js_server_send, (int id, char const *data, int len), {
@@ -147,4 +150,48 @@ EMSCRIPTEN_KEEPALIVE void teg_server_hangup(int id)
 	drain(id);
 }
 
+
+/**
+ * Saved games: the page keeps a copy of this module's memory and, to resume,
+ * loads it into a fresh instance. The connections in that memory belong to
+ * peers that are gone. Unlike a hangup, which makes a player leave (its turn
+ * passes, and the game ends when one or no player is left), this marks every
+ * player as disconnected *keeping its seat and its state*, so each one comes
+ * back with the usual reconnection (same name) right where it was.
+ * Observers are dropped.
+ */
+EMSCRIPTEN_KEEPALIVE void teg_server_detach_all()
+{
+	ServerState& state = *g_state;
+	std::vector<PSPLAYER> observers;
+
+	player_map(state, [&state, &observers](PSPLAYER pJ) {
+		if(!pJ->is_player) {
+			observers.push_back(pJ);
+			return;
+		}
+		if(pJ->estado == PLAYER_STATUS_DESCONECTADO) {
+			return;
+		}
+		if(player_is_playing(pJ)) {
+			state.game.playing--;
+		}
+		state.game.players--;
+		state.game.connections--;
+		pJ->status_before_discon = pJ->estado;
+		pJ->estado = PLAYER_STATUS_DESCONECTADO;
+		pJ->connection.reset();
+	}, PlayerMapPolicy::everyone);
+
+	for(PSPLAYER pJ : observers) {
+		state.game.connections--;
+		pJ->connection.reset();
+		player_erase(state, pJ);
+	}
+
+	// Nothing may write to the old peers: drop every transport quietly.
+	g_connections.clear();
 }
+
+}
+

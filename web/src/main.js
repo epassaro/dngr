@@ -6,6 +6,7 @@ import { hostRoom, joinGame, newRoomId } from './net/room.js';
 import { Attention, Banner, BoardFx, Sound, Toasts } from './ui/fx.js';
 import { startEditor } from './ui/editor.js';
 import { BoardView, loadTheme, PLAYER_COLORS } from './ui/map.js';
+import { saveGame, loadGame, deleteGame } from './engine/save.js';
 
 const $ = (sel) => document.querySelector(sel);
 // Built modules and artwork live in public/, next to index.html.
@@ -107,7 +108,18 @@ $('#join').onclick = async () => {
 };
 
 // The host refreshing its page would end the game: keep it in the room.
-if (isHost) $('#create').textContent = 'Volver a crear la partida';
+if (isHost) {
+  $('#create').textContent = 'Reabrir sala';
+  $('#create-note').textContent = 'La partida anterior se perdió; con el mismo link tus invitados pueden volver a entrar para empezar otra.';
+  loadGame(roomId).then((saved) => {
+    if (!resumable(saved)) return;
+    $('#create-note').textContent = 'La partida sigue desde el comienzo del turno en curso. Tus invitados vuelven a entrar con el mismo link.';
+    $('#name').value = saved.hostName;
+  });
+}
+
+/** A saved game this build can resume (the server's memory depends on the build). */
+const resumable = (saved) => Boolean(saved && saved.build === __BUILD__);
 
 // ------------------------------------------------------------- networking --
 
@@ -115,12 +127,29 @@ async function startAsHost(id, name) {
   const [createTegServer, createTegRobot, createTegClient] = await Promise.all(
     ['teg-server', 'teg-robot', 'teg-client'].map(wasm),
   );
-  const host = await TegHost.create({ createTegServer, createTegRobot }, {
+  // A reloaded host resumes its saved game, if there is one.
+  const saved = isHost ? await loadGame(id) : null;
+  const resume = resumable(saved) ? saved : null;
+  if (resume) name = resume.hostName;
+  let client = null;
+  const options = {
     log: console.debug,
     lang: LANG,
     robotDelayMs: () => Number(localStorage.getItem('teg-robot-speed') ?? 1400),
-  });
-  const client = await TegClient.create(createTegClient, { log: console.debug, lang: LANG });
+    // at the start of every phase; null when the game is over
+    onSave: (save) => {
+      if (!save) {
+        deleteGame();
+        return;
+      }
+      const s = client?.snapshot();
+      const me = s?.players.find((p) => p.numjug === s.numjug);
+      saveGame(id, { ...save, build: __BUILD__, hostName: me?.name ?? name });
+    },
+  };
+  const factories = { createTegServer, createTegRobot };
+  const host = resume ? await TegHost.restore(factories, options, resume) : await TegHost.create(factories, options);
+  client = await TegClient.create(createTegClient, { log: console.debug, lang: LANG });
 
   const net = hostRoom(id, {
     onPeer: (peerId, send) => host.connect({ send, close: () => net.drop(peerId) }),
@@ -130,6 +159,10 @@ async function startAsHost(id, name) {
   const link = host.connect({ send: (t) => client.receive(t), close: () => client.hangup() });
   await showGame(client, { host: true });
   client.connect({ send: (t) => link.receive(t) }, name);
+  if (resume) {
+    host.resumeRobots();
+    log('Partida retomada desde el comienzo del turno en curso. Tus invitados vuelven a entrar con el mismo link.', 'system');
+  }
 
   addEventListener('beforeunload', (e) => e.preventDefault());
   // the link right in the message, copied with a click, and in the lobby

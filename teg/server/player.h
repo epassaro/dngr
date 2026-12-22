@@ -179,6 +179,9 @@ void player_fillname(ServerState& state, PSPLAYER pJ, char *name);
 /// \brief Tells if a player is playing
 bool player_is_playing(PSPLAYER pJ);
 
+/// \brief Removes \p pJ from the players list
+void player_erase(ServerState& state, PSPLAYER pJ);
+
 /*! return the PSPLAYER that is disconnected */
 PSPLAYER player_return_disconnected(ServerState& state, PSPLAYER pJ);
 

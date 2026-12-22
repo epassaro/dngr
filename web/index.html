@@ -22,7 +22,7 @@
       <label>Tu nombre <input id="name" maxlength="20" autocomplete="nickname" required></label>
       <div id="home-create">
         <button id="create" class="primary">Crear partida</button>
-        <p class="muted small">Vas a ser el anfitrión: la partida corre en tu navegador, así que dejá esta pestaña abierta.</p>
+        <p class="muted small" id="create-note">Vas a ser el anfitrión: la partida corre en tu navegador, así que dejá esta pestaña abierta.</p>
       </div>
       <div id="home-join" hidden>
         <button id="join" class="primary">Unirme a la partida</button>
@@ -242,7 +242,7 @@
     <form method="dialog">
       <h2>El anfitrión cerró la partida</h2>
       <p>La partida corría en el navegador del anfitrión: al cerrar su pestaña (o perder la conexión), terminó.</p>
-      <p class="muted small">Si fue un corte, puede volver a crearla con el mismo link y ustedes vuelven a entrar.</p>
+      <p class="muted small">Si fue un corte, el anfitrión puede reabrir la sala y ustedes vuelven a entrar con el mismo link para seguir la partida.</p>
       <menu>
         <button value="stay">Quedarme mirando el mapa</button>
         <button value="home" class="primary">Volver al inicio</button>

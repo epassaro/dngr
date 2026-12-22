@@ -16,7 +16,7 @@ CXXFLAGS := -std=gnu++20 -O2 -fsigned-char -DHAVE_CONFIG_H -DNDEBUG -include con
 	-Wno-unused-function -Wno-sign-compare
 LDFLAGS := -O2 -sMODULARIZE=1 -sENVIRONMENT=web,worker,node \
 	-sALLOW_MEMORY_GROWTH=1 -sEXIT_RUNTIME=0 \
-	-sEXPORT_ES6=1 -sEXPORTED_RUNTIME_METHODS=UTF8ToString,stringToNewUTF8,lengthBytesUTF8 \
+	-sEXPORT_ES6=1 -sEXPORTED_RUNTIME_METHODS=UTF8ToString,stringToNewUTF8,lengthBytesUTF8,HEAPU8,wasmMemory \
 	-sEXPORTED_FUNCTIONS=_malloc,_free
 
 COMMON := net transport queue_transport share common parser tarjeta country cont missions stats scores execute
