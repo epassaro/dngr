@@ -1307,7 +1307,9 @@ TEG_STATUS token_typeofgame(ServerState& state, std::shared_ptr<Transport> const
 	PSPLAYER pJ;
 	PLAY_DEBUG("token_typeofgame()\n");
 
-	if(game_started(state)) {
+	/* the rules exist once the game started (upstream had this test inverted,
+	 * so a reconnecting player never learnt them, nor asked for its mission) */
+	if(!game_started(state)) {
 		goto error;
 	}
 
@@ -1315,7 +1317,8 @@ TEG_STATUS token_typeofgame(ServerState& state, std::shared_ptr<Transport> const
 		goto error;
 	}
 
-	netall_printf(state, "%s=%d,%d,%d,%d;\n"
+	/* only the player who asked */
+	connection->printf("%s=%d,%d,%d,%d\n"
 	              , TOKEN_MODALIDAD
 	              , state.game.mission	/* play with missions ? */
 	              , state.game.cmission	/* play with common mission */
