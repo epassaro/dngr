@@ -699,7 +699,9 @@ function render() {
   $('#get-card').disabled = Boolean(certain);
   $('#get-card').title = certain ? refusal : '';
   show('#end-turn', attacking(s) || s === STATUS.REGROUP || s === STATUS.CARD);
-  $('#hint').textContent = hint(s);
+  const h = hint(s);
+  if (typeof h === 'string') $('#hint').textContent = h;
+  else $('#hint').replaceChildren(...h);
   show('#surrender', s >= STATUS.START && s !== STATUS.GAMEOVER);
   // hide the row when neither button is there
   $('.end-row').hidden = $('#end-turn').hidden && $('#surrender').hidden;
@@ -749,24 +751,52 @@ function continentBlock(s, country) {
   return left === 1 ? `El que queda es para ${owed[0].name}.` : `Los ${left} que quedan son para tus continentes: ${where}.`;
 }
 
-function hint(s) {
-  if (placing(s)) {
-    const left = snap.placing.wanted - snap.placing.total;
-    const owed = owedContinents(snap);
-    const owedTotal = owed.reduce((n, c) => n + c.missing, 0);
-    const free = left - owedTotal;
-    const [add, remove] = TOUCH ? ['Tocá', 'mantené apretado'] : ['Clic', 'clic derecho'];
-    const how = `${add} en tus países para sumar; ${remove} para quitar.`;
-    if (left > 0 && owed.length) {
-      const where = owed.map((c) => `${c.missing} en ${c.name}`).join(', ');
-      return free > 0
-        ? `Te quedan ${left} ejércitos: ${free} donde quieras y ${where} (resaltados). ${how}`
-        : `Te quedan ${left} ejércitos, todos para tus continentes: ${where} (resaltados). ${how}`;
+/** An element with a class and text, for the placing hint. */
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
+/**
+ * The placing hint: how many armies are left and where they go (a line for
+ * the free ones and one per continent owed, crossed out when done), then
+ * how to place them. Returns nodes.
+ */
+function placingHint() {
+  const { wanted, total, continents } = snap.placing;
+  const left = wanted - total;
+  const [add, remove] = TOUCH ? ['Tocá', 'mantené apretado'] : ['Clic', 'clic derecho'];
+  const plural = (n) => (n === 1 ? 'ejército' : 'ejércitos');
+  // a colon only when the list follows
+  const nodes = [el('p', 'hint-title', `Te quedan ${left} ${plural(left)}${continents.length ? ':' : ''}`)];
+  if (continents.length) {
+    // armies beyond what each continent needs count as free ones
+    const required = continents.reduce((n, c) => n + c.required, 0);
+    const placedOnContinents = continents.reduce((n, c) => n + Math.min(c.placed, c.required), 0);
+    const freeTotal = wanted - required;
+    const freeLeft = freeTotal - (total - placedOnContinents);
+    const ul = el('ul', 'hint-list');
+    if (freeTotal > 0) {
+      const li = el('li', freeLeft <= 0 ? 'done' : '', freeLeft > 0 ? `${freeLeft} donde quieras` : `${freeTotal} donde quieras`);
+      ul.append(li);
     }
-    if (left > 0) return `Te quedan ${left} ejércitos por colocar. ${how}`;
-    if (owed.length) return `Faltan ejércitos en ${owed.map((c) => c.name).join(', ')}: quitá (${remove}) de otro país y ponelos ahí.`;
-    return 'Listo. Enviá los ejércitos.';
+    for (const c of continents) {
+      const missing = c.required - c.placed;
+      const li = el('li', missing <= 0 ? 'done' : left <= 0 ? 'short' : '');
+      li.append(`${missing > 0 ? missing : c.required} en `, el('span', 'continent', c.name));
+      if (missing > 0 && left <= 0) li.append(': quitá de otro país y ponelos ahí');
+      ul.append(li);
+    }
+    nodes.push(ul);
   }
+  nodes.push(el('p', 'hint-how', `${add} en tus países para sumar · ${remove} para quitar`));
+  return nodes;
+}
+
+function hint(s) {
+  if (placing(s)) return placingHint();
   switch (s) {
     case STATUS.ATTACK:
     case STATUS.TURN_START:
