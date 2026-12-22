@@ -166,6 +166,17 @@ export class BoardFx {
   }
 
   /** A country changed owner. */
+  /** Make a country blink a few times, to show where it is (cards). */
+  blink(id) {
+    const el = this.board.items[id]?.el;
+    if (!el) return;
+    el.classList.remove('blink');
+    void el.offsetWidth; // restart the animation
+    el.classList.add('blink');
+    clearTimeout(el.blinkTimer);
+    el.blinkTimer = setTimeout(() => el.classList.remove('blink'), 2100);
+  }
+
   flash(id) {
     const item = this.board.items[id];
     if (!item || reducedMotion()) return;

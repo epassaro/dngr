@@ -305,8 +305,17 @@ button.danger:hover:not(:disabled) { border-color: var(--danger); }
   30% { filter: brightness(1.7) drop-shadow(0 0 6px #fff); }
 }
 
+/* the country of a card: three blinks */
+.stage .country.blink { animation: blink .7s ease-in-out 3; }
+@keyframes blink {
+  0%, 100% { filter: none; }
+  50% { filter: brightness(1.6) drop-shadow(0 0 5px #ffd23f) drop-shadow(0 0 2px #ffd23f); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .toast, .combat, .combat.rolling .die, .army.bump, .float, .stage .country.conquered { animation: none; }
+  /* no blinking: a steady glow while it lasts */
+  .stage .country.blink { animation: none; filter: brightness(1.4) drop-shadow(0 0 4px #ffd23f); }
 }
 
 .robot-speed { margin-top: .5rem; color: var(--muted); }

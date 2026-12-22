@@ -444,6 +444,7 @@ function onGui(e) {
     case 'card':
       toasts.show(`🃏 Recibiste la tarjeta de <b>${escape(countryName(a.country))}</b>.`, { kind: 'me' });
       sound.chime();
+      fx.blink(a.country);
       break;
     case 'exchange':
       toasts.show(`🃏 Canjeaste 3 tarjetas por <b>${a.armies} ejércitos</b>.`, { kind: 'me' });
@@ -885,6 +886,7 @@ function renderCards(s) {
       b.dataset.country = String(c.id);
       b.innerHTML = '<span class="icon"></span><span class="cname"></span><span class="bonus">+2</span>';
       b.onclick = () => {
+        fx.blink(c.id);
         if (selectedCards.has(c.id)) selectedCards.delete(c.id);
         else if (selectedCards.size < 3) selectedCards.add(c.id);
         scheduleRender();
