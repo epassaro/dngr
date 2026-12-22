@@ -772,6 +772,21 @@ function renderLobby(s) {
   $('#start').disabled = !colorChosen || ready < 2;
   $('#start-note').textContent = ready < 2 ? 'Hacen falta al menos 2 jugadores (pueden ser robots).' : `${ready} jugadores listos.`;
 
+  // With 2 or 3 players each starts with 17 to 25 countries, too close to the
+  // 30 of the common mission: off (and greyed) until there are 4. The host's
+  // choice comes back when the fourth player joins.
+  const common = $('#opt-common');
+  const fewForCommon = ready < 4;
+  if (fewForCommon && !common.disabled) {
+    common.dataset.wanted = String(common.checked);
+    common.checked = false;
+    common.disabled = true;
+  } else if (!fewForCommon && common.disabled) {
+    common.disabled = false;
+    common.checked = common.dataset.wanted !== 'false';
+  }
+  $('#common-few').hidden = !fewForCommon;
+
   $('#lobby-players').replaceChildren(...snap.players.map((p) => {
     const li = document.createElement('li');
     const c = PLAYER_COLORS[p.color];
@@ -901,7 +916,7 @@ function wireButtons() {
   $('#start').onclick = () => {
     client.setGameOptions({
       secretMission: $('#opt-mission').checked,
-      commonMission: $('#opt-common').checked,
+      commonMission: $('#opt-common').checked && !$('#opt-common').disabled,
       fogOfWar: $('#opt-fog').checked,
     });
     client.start();
