@@ -65,6 +65,11 @@ $(OBJ)/%.o: $(SRC)/%.cpp config.h
 	@mkdir -p $(@D)
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
+# Header dependencies (-MMD): changing a struct in a header rebuilds every
+# object that uses it, so the three modules never mix layouts.
+CXXFLAGS += -MMD -MP
+-include $(shell find $(OBJ) -name '*.d' 2>/dev/null)
+
 clean:
 	rm -rf $(OBJ) $(OUT)
 
