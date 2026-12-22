@@ -926,8 +926,10 @@ STATIC TEG_STATUS token_new_round(ServerState& state, std::shared_ptr<Transport>
 		goto error;
 	}
 
+	/* who started the round, as when it started (upstream sent whoever is
+	 * playing now, so a player coming back mid-round got it wrong) */
 	connection->printf("%s=%d,%d\n", TOKEN_NEW_ROUND
-	                   , state.game.turno->numjug 	/* who starts the new turn */
+	                   , (state.game.empieza_turno ? state.game.empieza_turno : state.game.turno)->numjug
 	                   , state.game.round_number	/* the round number */
 	                  );
 
