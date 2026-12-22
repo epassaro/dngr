@@ -528,6 +528,7 @@ function onGui(e) {
         : 'Conquistó el mundo.';
       log(a.numjug === s.numjug ? '¡Ganaste la partida!' : `${nameOf(a.numjug)} ganó la partida.`, 'system');
       $('#winner-dialog').showModal();
+      $('#winner-dialog').addEventListener('close', scheduleRender, { once: true });
       break;
     }
     case 'disconnect':
@@ -647,7 +648,7 @@ function render() {
   // Phase line
   if (s !== STATUS.DISCONNECTED) everConnected = true;
   let phase = s === STATUS.DISCONNECTED && !everConnected ? 'Conectando…' : PHASES[s] ?? '';
-  if (finalBoard && s < STATUS.START) phase = `Partida terminada · ganó ${nameOf(winnerNum)}`;
+  if (finalBoard && s < STATUS.START) phase = `Partida terminada · Ganó ${nameOf(winnerNum)}`;
   else if (snap.observer) phase = 'Observando';
   else if ((s === STATUS.IDLE || s === STATUS.START || s === STATUS.POSTPLACE1 || s === STATUS.POSTPLACE2
     || s === STATUS.POSTPLACE_CONTINENTS) && snap.whosTurn >= 0 && !myTurn) phase = `Turno de ${nameOf(snap.whosTurn)}`;
@@ -658,7 +659,8 @@ function render() {
 
   // Lobby
   const inLobby = s === STATUS.CONNECTED || s === STATUS.ENABLED;
-  $('#lobby').hidden = !inLobby || snap.observer;
+  // the options of the next game wait until the winner notice is closed
+  $('#lobby').hidden = !inLobby || snap.observer || $('#winner-dialog').open;
   if (inLobby) renderLobby(s);
 
   // Actions
@@ -1006,17 +1008,28 @@ function wireButtons() {
   showMission(false);
   $('#mission-toggle').onclick = () => showMission($('#mission').hidden);
   $('#mission-hidden button').onclick = () => showMission(true);
-  $('#leave').onclick = () => {
+  $('#leave').onclick = async () => {
     const playing = snap && snap.status >= STATUS.START && snap.status !== STATUS.GAMEOVER && snap.numjug >= 0;
     const question = hosting
-      ? `Si salís, la sala se cierra para todos. ¿Salir?${playing ? ' (Podés retomar la partida con "Reabrir sala" desde el mismo link.)' : ''}`
-      : playing ? '¿Salir de la partida? Podés volver a entrar con el mismo link y el mismo nombre.' : null;
-    if (question && !confirm(question)) return;
+      ? {
+        title: '¿Cerrar la sala?',
+        text: `Si salís, la sala se cierra para todos.${playing ? ' Podés retomar la partida con "Reabrir sala" desde el mismo link.' : ''}`,
+      }
+      : playing ? {
+        title: '¿Salir de la partida?',
+        text: 'Podés volver a entrar con el mismo link y el mismo nombre.',
+      } : null;
+    if (question && !await ask({ ...question, yes: 'Salir', no: 'Quedarme' })) return;
     removeEventListener('beforeunload', confirmUnload);
     location.href = location.pathname;
   };
-  $('#surrender').onclick = () => {
-    if (confirm('¿Seguro que querés rendirte? Quedás afuera de la partida.')) client.surrender();
+  $('#surrender').onclick = async () => {
+    if (await ask({
+      title: '¿Rendirte?',
+      yes: 'Rendirse',
+      no: 'Seguir jugando',
+      danger: true,
+    })) client.surrender();
   };
   $('#exchange').onclick = () => {
     if (claiming(snap.status)) {
@@ -1138,4 +1151,25 @@ if (new URLSearchParams(location.search).has('editar')) {
   await showGame(c, { host: false });
   $('#game').classList.add('editor-mode');
   startEditor(board, (text) => toasts.show(text, { kind: 'good' }));
+}
+
+/**
+ * Asks a yes/no question in a dialog of the game (not the browser's
+ * confirm(): it looks like the game and cannot be turned off by the browser).
+ * Resolves true only for the yes button; Escape or the no button give false.
+ */
+function ask({ title, text = '', yes, no, danger = false }) {
+  const dialog = $('#ask-dialog');
+  $('#ask-title').textContent = title;
+  $('#ask-text').textContent = text;
+  $('#ask-text').hidden = !text;
+  $('#ask-yes').textContent = yes;
+  $('#ask-no').textContent = no;
+  $('#ask-yes').classList.toggle('danger-fill', danger);
+  $('#ask-yes').classList.toggle('primary', !danger);
+  dialog.returnValue = '';
+  dialog.showModal();
+  return new Promise((resolve) => {
+    dialog.addEventListener('close', () => resolve(dialog.returnValue === 'yes'), { once: true });
+  });
 }

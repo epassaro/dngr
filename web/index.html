@@ -252,7 +252,18 @@
     </form>
   </dialog>
 
-  <dialog id="winner-dialog">
+  <dialog id="ask-dialog" class="on-map">
+    <form method="dialog">
+      <h2 id="ask-title"></h2>
+      <p id="ask-text"></p>
+      <menu>
+        <button value="no" id="ask-no" autofocus></button>
+        <button value="yes" id="ask-yes" class="primary"></button>
+      </menu>
+    </form>
+  </dialog>
+
+  <dialog id="winner-dialog" class="on-map">
     <form method="dialog">
       <h2 id="winner-title"></h2>
       <p id="winner-text"></p>

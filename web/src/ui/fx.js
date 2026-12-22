@@ -101,7 +101,8 @@ export class Toasts {
   show(html, { kind = 'info', ms = 3500 } = {}) {
     const el = document.createElement('div');
     el.className = `toast ${kind}`;
-    el.innerHTML = html;
+    // short notices read better without a final full stop (an ellipsis stays)
+    el.innerHTML = html.trim().replace(/(?<!\.)\.$/, '');
     const close = document.createElement('button');
     close.className = 'toast-close';
     close.setAttribute('aria-label', 'Cerrar');

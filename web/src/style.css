@@ -226,13 +226,14 @@ label.inline { display: flex; gap: .4rem; align-items: center; margin: .3rem 0; 
 .log li.system { color: var(--link); }
 .log li.error { color: var(--danger); }
 
-dialog h2 { font-size: 1.15rem; text-transform: none; letter-spacing: 0; color: var(--ink); margin: 0 0 .6rem; }
+dialog h2 { font-size: 1.15rem; text-transform: none; letter-spacing: 0; color: var(--ink); margin: 0 0 .6rem; text-align: center; }
 dialog { background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius); padding: 1.2rem; max-width: 420px; }
-dialog menu { display: flex; justify-content: flex-end; gap: .5rem; padding: 0; margin: 1rem 0 0; }
+dialog menu { display: flex; justify-content: center; gap: .5rem; padding: 0; margin: 1rem 0 0; }
 /* one row of buttons that keep their text on one line; stacked on narrow screens */
 dialog menu.even { justify-content: center; }
 dialog menu.even button { white-space: nowrap; }
 #started-dialog { max-width: min(560px, calc(100vw - 2rem)); }
+#ask-text { text-align: center; } /* short texts: leave, surrender */
 /* centered on the map instead of the window (--map-* follow #map, see main.js) */
 dialog.on-map[open] {
   position: fixed;
