@@ -312,6 +312,9 @@ const ICON_EYE_OFF = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none
 // Sound toggle: plain sound waves, crossed out when muted (drawn in the text colour).
 const WAVES = '<path d="M5 12h.01M9 8.5a5 5 0 0 1 0 7M13 5.5a9 9 0 0 1 0 13M17 2.5a13 13 0 0 1 0 19"/>';
 const ICON_SOUND_ON = `<svg viewBox="0 0 22 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">${WAVES}</svg>`;
+const BELL = '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>';
+const ICON_BELL_ON = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${BELL}</svg>`;
+const ICON_BELL_OFF = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><g opacity=".45">${BELL}</g><path d="M3 21L21 3"/></svg>`;
 const ICON_SOUND_OFF = `<svg viewBox="0 0 22 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><g opacity=".45">${WAVES}</g><path d="M3 21L19 3"/></svg>`;
 const placing = (s) => [STATUS.PLACE1, STATUS.PLACE2, STATUS.PLACE_CONTINENTS].includes(s);
 const attacking = (s) => [STATUS.ATTACK, STATUS.TURN_START, STATUS.MOVE].includes(s);
@@ -1026,6 +1029,12 @@ function wireButtons() {
   };
   showMission(false);
   $('#mission-toggle').onclick = () => showMission($('#mission').hidden);
+  // the room link, to invite someone at any time (the address has it)
+  $('#copy-link').onclick = async () => {
+    await navigator.clipboard.writeText(location.href);
+    $('#step-invite').classList.add('done');
+    toasts.show('🔗 Link de la sala copiado', { ms: 2000 });
+  };
   $('#leave').onclick = async () => {
     const playing = snap && snap.status >= STATUS.START && snap.status !== STATUS.GAMEOVER && snap.numjug >= 0;
     const question = hosting
@@ -1079,11 +1088,20 @@ function wireButtons() {
   });
 
   // optional browser notification when it is my turn and the tab is hidden
-  if (!('Notification' in window)) $('#notify').closest('label').hidden = true;
-  $('#notify').checked = attention.enabled;
-  $('#notify').onchange = async () => {
-    $('#notify').checked = await attention.enable($('#notify').checked);
-    if ($('#notify').checked !== true && Notification.permission === 'denied') {
+  const notify = $('#notify');
+  const showNotify = () => {
+    const on = attention.enabled;
+    notify.innerHTML = on ? ICON_BELL_ON : ICON_BELL_OFF;
+    notify.title = on ? 'No avisarme cuando me toque' : 'Avisarme cuando me toque, si estoy en otra pestaña';
+    notify.setAttribute('aria-label', notify.title);
+    notify.classList.toggle('off', !on);
+  };
+  if (!('Notification' in window)) notify.hidden = true;
+  showNotify();
+  notify.onclick = async () => {
+    const on = await attention.enable(!attention.enabled);
+    showNotify();
+    if (!on && Notification.permission === 'denied') {
       toasts.show('El navegador tiene bloqueadas las notificaciones de esta página.', { kind: 'bad' });
     }
   };

@@ -41,7 +41,11 @@
         <span id="phase" class="phase"></span>
       </div>
       <div class="topbar-tools">
+      <button id="copy-link" class="ghost icon" title="Copiar el link de la sala" aria-label="Copiar el link de la sala">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>
+      </button>
       <button id="mute" class="ghost icon" title="Silenciar" aria-label="Silenciar"></button>
+      <button id="notify" class="ghost icon"></button>
       <button id="scheme" class="ghost icon" title="Modo oscuro" aria-label="Modo oscuro"></button>
       <button id="settings" class="ghost icon" title="Opciones" aria-label="Opciones" aria-haspopup="true" aria-expanded="false">
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
@@ -52,7 +56,6 @@
       <!-- options that can change during a game -->
       <div id="settings-menu" class="settings-menu" role="menu" hidden>
         <h2 class="menu-title">Opciones</h2>
-        <label class="inline"><input type="checkbox" id="notify"> Avisarme cuando me toque, si estoy en otra pestaña</label>
         <label class="inline"><input type="checkbox" id="robot-chat"> Mostrar los mensajes de los robots en el chat</label>
         <label class="inline"><input type="checkbox" id="engine-chat"> Mostrar los mensajes del juego en el chat (ataques, dados, colocaciones…)</label>
         <label class="inline menu-row">🗺️ Mapa
