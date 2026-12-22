@@ -258,6 +258,14 @@ let colorChoices = null;
 let selectedCards = new Set();
 let lastDice = '';
 let winnerNum = -1;
+/** The big notice on the map, after the mission dialog if it is open. */
+function showBanner(...args) {
+  const dialog = $('#mission-dialog');
+  if (dialog.open) dialog.addEventListener('close', () => banner.show(...args), { once: true });
+  else banner.show(...args);
+}
+/** The mission dialog was shown in this game. */
+let missionTold = false;
 /** Countries conquered in my current turn (a card needs at least one). */
 let conquestsThisTurn = 0;
 /** The board as it was when the game ended; shown until the next game starts. */
@@ -443,6 +451,7 @@ function onGui(e) {
       break;
     case 'start':
       showMission(false);
+      missionTold = false;
       colorChoices = null;
       winnerNum = -1;
       finalBoard = null;
@@ -456,12 +465,23 @@ function onGui(e) {
     case 'mission':
       $('#mission').textContent = client.missionText();
       $('#mission-panel').hidden = false;
+      // told once when the game starts; then it stays hidden in the panel
+      if (!missionTold) {
+        missionTold = true;
+        $('#mission-dialog-text').textContent = `${client.missionText()}.`;
+        // the banner (place your armies) waits until the mission is read
+        const pending = banner.hide();
+        $('#mission-dialog').showModal();
+        $('#mission-dialog').addEventListener('close', () => {
+          if (pending) banner.show(...pending);
+        }, { once: true });
+      }
       break;
     case 'turn': {
       const mine = a.numjug === client.snapshot().numjug;
       if (mine) conquestsThisTurn = 0;
       if (mine) {
-        banner.show('¡Tu turno!', 'Atacá, reagrupá o terminá el turno');
+        showBanner('¡Tu turno!', 'Atacá, reagrupá o terminá el turno');
         sound.myTurn();
         attention.call('¡Tu turno!');
       } else {
@@ -475,7 +495,7 @@ function onGui(e) {
       const sub = conts.length
         ? `Al menos ${conts.map((c) => `${c.required} en ${escape(c.name)}`).join(', ')}`
         : 'Tocá tus países para sumar';
-      banner.show(`Colocá ${a.count} ejércitos`, sub, 3200);
+      showBanner(`Colocá ${a.count} ejércitos`, sub, 3200);
       sound.myTurn();
       attention.call(`Colocá ${a.count} ejércitos`);
       break;
@@ -1001,13 +1021,11 @@ function wireButtons() {
   // shared screen); one click shows it
   showMission = (visible) => {
     $('#mission').hidden = !visible;
-    $('#mission-hidden').hidden = visible;
     $('#mission-toggle').title = visible ? 'Ocultar la misión' : 'Mostrar la misión';
     $('#mission-toggle').innerHTML = visible ? ICON_EYE : ICON_EYE_OFF;
   };
   showMission(false);
   $('#mission-toggle').onclick = () => showMission($('#mission').hidden);
-  $('#mission-hidden button').onclick = () => showMission(true);
   $('#leave').onclick = async () => {
     const playing = snap && snap.status >= STATUS.START && snap.status !== STATUS.GAMEOVER && snap.numjug >= 0;
     const question = hosting

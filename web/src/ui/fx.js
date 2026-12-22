@@ -276,6 +276,7 @@ export class Banner {
   }
 
   show(title, subtitle = '', ms = 2600) {
+    this.last = [title, subtitle, ms];
     this.el.innerHTML = `<div class="banner-title">${title}</div>${subtitle ? `<div class="banner-sub">${subtitle}</div>` : ''}`;
     this.el.hidden = false;
     this.el.classList.remove('leaving', 'entering');
@@ -286,6 +287,14 @@ export class Banner {
       this.el.classList.add('leaving');
       this.timer = setTimeout(() => { this.el.hidden = true; }, 450);
     }, ms);
+  }
+
+  /** Takes it away at once; returns what it showed, or null if nothing. */
+  hide() {
+    const shown = this.el.hidden ? null : this.last;
+    clearTimeout(this.timer);
+    this.el.hidden = true;
+    return shown;
   }
 }
 

@@ -233,7 +233,7 @@ dialog menu { display: flex; justify-content: center; gap: .5rem; padding: 0; ma
 dialog menu.even { justify-content: center; }
 dialog menu.even button { white-space: nowrap; }
 #started-dialog { max-width: min(560px, calc(100vw - 2rem)); }
-#ask-text { text-align: center; } /* short texts: leave, surrender */
+#ask-text, #mission-dialog-text { text-align: center; } /* short texts: leave, surrender, the mission */
 /* centered on the map instead of the window (--map-* follow #map, see main.js) */
 dialog.on-map[open] {
   position: fixed;
@@ -361,6 +361,7 @@ button.danger:hover:not(:disabled) { border-color: var(--danger); }
 button.danger-fill { background: #c0392b; color: #fff; border-color: #c0392b; }
 button.danger-fill:hover:not(:disabled) { background: #a93226; border-color: #a93226; }
 h2.with-tool { display: flex; align-items: center; justify-content: space-between; }
+#mission-panel h2:has(+ #mission[hidden]) { margin-bottom: 0; } /* hidden mission: just the header */
 button.tiny { padding: .05rem .35rem; font-size: .9rem; }
 button.link { border: 0; background: none; padding: 0; color: var(--link); text-decoration: underline; cursor: pointer; }
 

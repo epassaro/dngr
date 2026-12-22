@@ -137,6 +137,12 @@
           <ul id="players" class="players"></ul>
         </section>
 
+        <section id="mission-panel" class="panel" hidden>
+          <h2 class="with-tool">Tu misión
+            <button id="mission-toggle" class="ghost tiny icon" title="Ocultar la misión"></button></h2>
+          <p id="mission"></p>
+        </section>
+
 
         <section id="actions" class="panel" hidden>
           <h2>Acciones</h2>
@@ -151,13 +157,6 @@
             <button id="end-turn" class="primary">⏭️ Terminar turno</button>
             <button id="surrender" class="danger-fill">🏳️ Rendirse</button>
           </div>
-        </section>
-
-        <section id="mission-panel" class="panel" hidden>
-          <h2 class="with-tool">Tu misión
-            <button id="mission-toggle" class="ghost tiny icon" title="Ocultar la misión"></button></h2>
-          <p id="mission"></p>
-          <p id="mission-hidden" class="muted" hidden><button class="link">Tocá para ver tu misión</button></p>
         </section>
 
         <section id="cards-panel" class="panel" hidden>
@@ -260,6 +259,14 @@
         <button value="no" id="ask-no" autofocus></button>
         <button value="yes" id="ask-yes" class="primary"></button>
       </menu>
+    </form>
+  </dialog>
+
+  <dialog id="mission-dialog" class="on-map">
+    <form method="dialog">
+      <h2>Tu misión</h2>
+      <p id="mission-dialog-text"></p>
+      <menu><button class="primary">Entendido</button></menu>
     </form>
   </dialog>
 
