@@ -89,6 +89,8 @@ button:hover:not(:disabled) { border-color: var(--accent); }
 button:disabled { opacity: .5; cursor: default; }
 button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 button.ghost { background: transparent; }
+button.secondary { color: var(--accent); border-color: var(--accent); font-weight: 600; }
+button.secondary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 10%, var(--control)); }
 input:not([type]), input[type=text] {
   background: var(--control); color: var(--ink);
   border: 1px solid var(--line);
@@ -227,6 +229,20 @@ label.inline { display: flex; gap: .4rem; align-items: center; margin: .3rem 0; 
 dialog h2 { font-size: 1.15rem; text-transform: none; letter-spacing: 0; color: var(--ink); margin: 0 0 .6rem; }
 dialog { background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius); padding: 1.2rem; max-width: 420px; }
 dialog menu { display: flex; justify-content: flex-end; gap: .5rem; padding: 0; margin: 1rem 0 0; }
+/* one row of buttons that keep their text on one line; stacked on narrow screens */
+dialog menu.even { justify-content: center; }
+dialog menu.even button { white-space: nowrap; }
+#started-dialog { max-width: min(560px, calc(100vw - 2rem)); }
+/* centered on the map instead of the window (--map-* follow #map, see main.js) */
+dialog.on-map[open] {
+  position: fixed;
+  inset: var(--map-top, 0) var(--map-right, 0) var(--map-bottom, 0) var(--map-left, 0);
+  margin: auto;
+}
+@media (max-width: 600px) {
+  dialog menu.even { flex-direction: column; align-items: stretch; }
+  dialog.on-map[open] { inset: 0; } /* the map is a strip up there: center on the screen */
+}
 .stepper { display: flex; align-items: center; justify-content: center; gap: .75rem; margin: .5rem 0 .25rem; }
 .stepper button { width: 2.6rem; height: 2.6rem; border-radius: 50%; padding: 0; font-size: 1.4rem; line-height: 1; }
 .stepper output { min-width: 2.5ch; text-align: center; font-weight: 700; font-size: 1.6rem; }

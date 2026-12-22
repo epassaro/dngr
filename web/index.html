@@ -46,6 +46,9 @@
       <button id="settings" class="ghost icon" title="Opciones" aria-label="Opciones" aria-haspopup="true" aria-expanded="false">
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
       </button>
+      <button id="leave" class="ghost icon" title="Salir" aria-label="Salir">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>
+      </button>
       <!-- options that can change during a game -->
       <div id="settings-menu" class="settings-menu" role="menu" hidden>
         <h2 class="menu-title">Opciones</h2>
@@ -192,16 +195,15 @@
     </form>
   </dialog>
 
-  <dialog id="started-dialog">
+  <dialog id="started-dialog" class="on-map">
     <form method="dialog">
       <h2>La partida ya empezó</h2>
       <p>Ya no se puede entrar como jugador nuevo, pero podés mirarla como observador.</p>
       <p class="muted small">Si estabas jugando y se te cortó, esperá unos segundos a que el anfitrión
         lo note y reintentá con el mismo nombre: recuperás tu lugar.</p>
-      <menu>
-        <button value="cancel">Salir</button>
-        <button value="retry">Reintentar como jugador</button>
-        <button value="observe" class="primary">Mirar como observador</button>
+      <menu class="even">
+        <button value="retry" class="secondary">Reintentar como jugador</button>
+        <button value="observe" class="primary">Entrar como observador</button>
       </menu>
     </form>
   </dialog>

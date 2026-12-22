@@ -164,7 +164,7 @@ async function startAsHost(id, name) {
     log('Partida retomada desde el comienzo del turno en curso. Tus invitados vuelven a entrar con el mismo link.', 'system');
   }
 
-  addEventListener('beforeunload', (e) => e.preventDefault());
+  addEventListener('beforeunload', confirmUnload);
   // the link right in the message, copied with a click, and in the lobby
   const url = `${location.origin}${location.pathname}#sala=${id}`;
   $('#invite-url').value = url;
@@ -229,6 +229,28 @@ async function startAsGuest(id, name, observer) {
 
 // ------------------------------------------------------------------- game --
 
+/** The host's page asks before closing (the room would close). */
+const confirmUnload = (e) => e.preventDefault();
+let hosting = false;
+
+// Dialogs with class on-map are centered on the map, not the window.
+function trackMap() {
+  const map = $('#map');
+  const update = () => {
+    const r = map.getBoundingClientRect();
+    if (!r.width) return;
+    const root = document.documentElement.style;
+    root.setProperty('--map-top', `${r.top}px`);
+    root.setProperty('--map-left', `${r.left}px`);
+    root.setProperty('--map-right', `${innerWidth - r.right}px`);
+    root.setProperty('--map-bottom', `${innerHeight - r.bottom}px`);
+  };
+  new ResizeObserver(update).observe(map);
+  addEventListener('resize', update);
+  update();
+}
+trackMap();
+
 let client;
 let board;
 let snap;
@@ -288,6 +310,7 @@ const attacking = (s) => [STATUS.ATTACK, STATUS.TURN_START, STATUS.MOVE].include
 
 async function showGame(c, { host }) {
   client = c;
+  hosting = host;
   // the lobby steps that only the host does
   for (const el of document.querySelectorAll('.host-only')) el.hidden = !host;
   $('#lobby-wait').hidden = host;
@@ -976,6 +999,15 @@ function wireButtons() {
   showMission(false);
   $('#mission-toggle').onclick = () => showMission($('#mission').hidden);
   $('#mission-hidden button').onclick = () => showMission(true);
+  $('#leave').onclick = () => {
+    const playing = snap && snap.status >= STATUS.START && snap.status !== STATUS.GAMEOVER && snap.numjug >= 0;
+    const question = hosting
+      ? `Si salís, la sala se cierra para todos. ¿Salir?${playing ? ' (Podés retomar la partida con "Reabrir sala" desde el mismo link.)' : ''}`
+      : playing ? '¿Salir de la partida? Podés volver a entrar con el mismo link y el mismo nombre.' : null;
+    if (question && !confirm(question)) return;
+    removeEventListener('beforeunload', confirmUnload);
+    location.href = location.pathname;
+  };
   $('#surrender').onclick = () => {
     if (confirm('¿Seguro que querés rendirte? Quedás afuera de la partida.')) client.surrender();
   };
