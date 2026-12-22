@@ -963,10 +963,10 @@ error:
 /* tells the rules of the game */
 TEG_STATUS clitok_modalidad(ClientState& state, char *str)
 {
-	int with_secret_mission, with_common_mission, with_fog_of_war, _unused;
+	int with_secret_mission, with_common_mission, with_fog_of_war, rules;
 	PARSER p{str};
 	p >> with_secret_mission >> with_common_mission >> with_fog_of_war
-	  >> _unused;
+	  >> rules;
 
 	if(!p.finished()) {
 		goto error;
@@ -976,6 +976,7 @@ TEG_STATUS clitok_modalidad(ClientState& state, char *str)
 	state.game.with_common_mission = with_common_mission;
 	state.game.with_secret_mission = with_secret_mission;
 	state.game.with_fog_of_war = with_fog_of_war;
+	state.game.rules = rules;
 
 	out_missions(state);
 

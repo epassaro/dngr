@@ -386,6 +386,10 @@ function onGui(e) {
       winnerNum = -1;
       finalBoard = null;
       log('¡Empezó la partida!', 'system');
+      // the rules come in the same server line, right after the start
+      setTimeout(() => {
+        if (client.snapshot().quickMode) log('Modo rápido: el defensor tira como máximo 2 dados.', 'system');
+      });
       if (client.snapshot().withSecretMission) client.requestMission();
       break;
     case 'mission':
@@ -918,6 +922,7 @@ function wireButtons() {
       secretMission: $('#opt-mission').checked,
       commonMission: $('#opt-common').checked && !$('#opt-common').disabled,
       fogOfWar: $('#opt-fog').checked,
+      quickMode: $('#opt-quick').checked,
     });
     client.start();
   };

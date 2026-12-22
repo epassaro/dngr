@@ -149,6 +149,7 @@ void game_init(ServerState& state)
 	state.game.mission = false;
 	state.game.cmission = true;
 	state.game.fog_of_war = false;
+	state.game.reglas = RULES_TEG;
 	state.game.player_fow = NULL;
 
 	game_new(state);

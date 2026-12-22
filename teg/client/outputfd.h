@@ -71,6 +71,7 @@ TEG_STATUS out_missions(ClientState& state);
 
 /// Sets the Conquer-The-World option on/off, Fog of war on/off
 TEG_STATUS out_set_typeofgame(ClientState& state, int a, int b, int c, int ar1, int ar2);
+TEG_STATUS out_set_rules(ClientState& state, int rules);
 
 /// request the type of game
 TEG_STATUS out_get_typeofgame(ClientState& state);

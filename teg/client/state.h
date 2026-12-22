@@ -62,6 +62,7 @@ typedef struct _cgame {
 	bool	with_secret_mission;	/**< play with secret missions */
 	bool	with_common_mission;	/**< if playing with secret mission, includes the common mission */
 	bool	with_fog_of_war;	/**< playing in Fog of War type of game */
+	int	rules;			/**< RULES_TEG or RULES_DEFENSE_2 (common/protocol.h) */
 
 	CommonState common;	/**< state shared with the server and the robot */
 } CJUEGO, *PCJUEGO;

@@ -45,7 +45,35 @@ TEG_STATUS option_cmission(ServerState& state, std::shared_ptr<Transport> const&
 TEG_STATUS option_cmission_view(ServerState& state);
 TEG_STATUS option_fog_of_war(ServerState& state, std::shared_ptr<Transport> const& connection, char *str);
 TEG_STATUS option_fog_of_war_view(ServerState& state);
+TEG_STATUS option_rules(ServerState& state, std::shared_ptr<Transport> const& connection, char *str);
+TEG_STATUS option_rules_view(ServerState& state);
 TEG_STATUS option_armies(ServerState& state, std::shared_ptr<Transport> const& connection, char *str);
+TEG_STATUS option_rules_view(ServerState& state)
+{
+	con_text_out_wop(state, M_INF, _("'%s' variable is set to: %d\n"),
+	                 OPTION_RULES, state.game.reglas);
+	return TEG_STATUS_SUCCESS;
+}
+
+TEG_STATUS option_rules(ServerState& state, std::shared_ptr<Transport> const& connection, char *str)
+{
+	if(str && strlen(str) !=0) {
+		int a = atoi(str);
+		if(game_started(state) || (a != RULES_TEG && a != RULES_DEFENSE_2)) {
+			if(connection == state.console) {
+				con_text_out_wop(state, M_ERR, _("Error setting %s variable.\n"), OPTION_RULES);
+			}
+			return TEG_STATUS_ERROR;
+		}
+		con_text_out_wop(state, M_INF, _("Setting %s variable to: %d -> %d\n"),
+		                 OPTION_RULES, state.game.reglas, a);
+		state.game.reglas = a;
+	} else {
+		option_rules_view(state);
+	}
+	return TEG_STATUS_SUCCESS;
+}
+
 TEG_STATUS option_armies_view(ServerState& state);
 TEG_STATUS option_seed(ServerState& state, std::shared_ptr<Transport> const& connection, char *str);
 TEG_STATUS option_seed_view(ServerState& state);
@@ -64,6 +92,7 @@ struct {
 	{ OPTION_ARMIES, option_armies, option_armies_view, N_("Set the initial number of armies to place") },
 	{ OPTION_SEED, option_seed, option_seed_view, N_("Set the seed for random") },
 	{ OPTION_FOG_OF_WAR, option_fog_of_war, option_fog_of_war_view, N_("Enable/Disable the Fog of War") },
+	{ OPTION_RULES, option_rules, option_rules_view, N_("Rules: 0 defender rolls up to 3 dice, 1 up to 2") },
 	{ OPTION_HELP, option_help, NULL, N_("Shows the set options") },
 };
 #define	NOPTIONS  (sizeof(options)/sizeof(options[0]))

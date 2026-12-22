@@ -86,6 +86,11 @@
 #define OPTION_HELP		"help"
 #define OPTION_CMISSION		"common_mission"
 #define OPTION_FOG_OF_WAR	"fog_of_war"
+#define OPTION_RULES		"rules"
+
+/* values of OPTION_RULES (sent to the clients as the 4th field of TOKEN_MODALIDAD) */
+#define RULES_TEG		0	/* the defender rolls up to 3 dice */
+#define RULES_DEFENSE_2		1	/* the defender rolls up to 2 dice ("Modo rápido") */
 
 /* metaserver */
 #define TOKEN_METASERVER	"metaserver"

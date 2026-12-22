@@ -43,6 +43,7 @@ await sleep(300);
 for (let i = 0; i < 3; i++) await page.click('#add-robot');
 await sleep(1500);
 if (process.env.FOG) await page.click('#opt-fog'); // FOG=1: play with fog of war
+if (process.env.QUICK) await page.click('#opt-quick'); // QUICK=1: defender rolls at most 2 dice
 await page.click('#start');
 
 const visible = (sel) => page.$eval(sel, (e) => !e.hidden && !e.closest('[hidden]')).catch(() => false);

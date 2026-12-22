@@ -37,7 +37,7 @@ void ins_orden(char d, char *array, int len);
 
 TEG_STATUS aux_token_fichas(ServerState& state, std::shared_ptr<Transport> const& connection, char *str, int maximo, unsigned long conts);
 TEG_STATUS aux_token_stasta(ServerState& state, char *strout, size_t buflen);
-TEG_STATUS aux_token_attack(int src, int dst, int *src_lost, int *dst_lost, char *datos_src, char *dados_dst);
+TEG_STATUS aux_token_attack(int src, int dst, int max_dst_dice, int *src_lost, int *dst_lost, char *datos_src, char *dados_dst);
 void aux_token_fichasc(ServerState& state, PSPLAYER pJ);
 void aux_token_countries(ServerState& state, PSPLAYER pJ, char *buf, int buflen);
 

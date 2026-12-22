@@ -626,7 +626,8 @@ STATIC TEG_STATUS token_attack(ServerState& state, std::shared_ptr<Transport> co
 	}
 
 	/* so far, attack... */
-	aux_token_attack(state.game.common.countries[src].ejercitos, state.game.common.countries[dst].ejercitos, &src_lost, &dst_lost, d_src, d_dst);
+	aux_token_attack(state.game.common.countries[src].ejercitos, state.game.common.countries[dst].ejercitos,
+	                 state.game.reglas == RULES_DEFENSE_2 ? 2 : 3, &src_lost, &dst_lost, d_src, d_dst);
 
 	state.game.common.countries[src].ejercitos -= src_lost;
 	state.game.common.countries[dst].ejercitos -= dst_lost;

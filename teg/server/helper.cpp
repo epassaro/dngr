@@ -208,7 +208,7 @@ error:
 
 
 /* simulates the attack between 2 countries telling the result of the dices */
-TEG_STATUS aux_token_attack(int src, int dst, int *src_lost, int *dst_lost, char *dados_src, char *dados_dst)
+TEG_STATUS aux_token_attack(int src, int dst, int max_dst_dice, int *src_lost, int *dst_lost, char *dados_src, char *dados_dst)
 {
 	int i, tmp;
 	char src_d[4];
@@ -220,8 +220,8 @@ TEG_STATUS aux_token_attack(int src, int dst, int *src_lost, int *dst_lost, char
 	(*dst_lost) = 0;
 	(*src_lost) = 0;
 
-	if(dst > 3) {
-		dst =3 ;
+	if(dst > max_dst_dice) {
+		dst = max_dst_dice;
 	}
 	src--;
 	if(src > 3) {

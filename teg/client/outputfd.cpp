@@ -235,6 +235,17 @@ TEG_STATUS out_set_typeofgame(ClientState& state, int conqworld, int fog_of_war,
 	return TEG_STATUS_SUCCESS;
 }
 
+/* RULES_TEG or RULES_DEFENSE_2 (common/protocol.h) */
+TEG_STATUS out_set_rules(ClientState& state, int rules)
+{
+	if(client_status(state) >= PLAYER_STATUS_START) {
+		textmsg(state, M_ERR, _("Error, the game is started so you cant change the type of game"));
+		return TEG_STATUS_ERROR;
+	}
+	state.connection->printf("%s=%s=%d\n", TOKEN_SET, OPTION_RULES, rules);
+	return TEG_STATUS_SUCCESS;
+}
+
 TEG_STATUS out_loque(ClientState& state)
 {
 	PLAYER_STATUS e;

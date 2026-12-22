@@ -87,6 +87,7 @@ TEG_STATUS game_reinit(ClientState& state)
 	state.game.with_secret_mission = -1;
 	state.game.with_common_mission = -1;
 	state.game.with_fog_of_war = -1;
+	state.game.rules = RULES_TEG;
 
 	return TEG_STATUS_SUCCESS;
 }

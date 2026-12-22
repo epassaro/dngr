@@ -75,8 +75,8 @@ export class TegClient extends EventTarget {
   }
 
   chooseColor(color) { this.module._teg_client_choose_color(color); }
-  setGameOptions({ secretMission = true, commonMission = true, fogOfWar = false, armies1 = 5, armies2 = 3 } = {}) {
-    this.module._teg_client_set_game_options(+secretMission, +commonMission, +fogOfWar, armies1, armies2);
+  setGameOptions({ secretMission = true, commonMission = true, fogOfWar = false, armies1 = 5, armies2 = 3, quickMode = false } = {}) {
+    this.module._teg_client_set_game_options(+secretMission, +commonMission, +fogOfWar, armies1, armies2, +quickMode);
   }
   start() { this.module._teg_client_start(); }
   addRobot() { this.module._teg_client_add_robot(); }

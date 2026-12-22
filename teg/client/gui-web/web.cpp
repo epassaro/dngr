@@ -29,6 +29,7 @@
 #include "../../common/fcintl.h"
 #include "../../common/missions.h"
 #include "../../common/tarjeta.h"
+#include "../../common/protocol.h"
 #include "../client.h"
 #include "../globals.h"
 #include "../web_bridge.h"
@@ -152,6 +153,7 @@ void build_snapshot()
 	j.key("withSecretMission").boolean(s.game.with_secret_mission);
 	j.key("withCommonMission").boolean(s.game.with_common_mission);
 	j.key("withFogOfWar").boolean(s.game.with_fog_of_war);
+	j.key("quickMode").boolean(s.game.rules == RULES_DEFENSE_2);
 	j.key("cardCount").num(s.game.tarjetas_cant);
 
 	j.key("dice").open('{');
@@ -484,10 +486,11 @@ EMSCRIPTEN_KEEPALIVE void teg_client_choose_color(int color)
 }
 
 EMSCRIPTEN_KEEPALIVE void teg_client_set_game_options(int secret_mission, int common_mission,
-        int fog_of_war, int armies1, int armies2)
+        int fog_of_war, int armies1, int armies2, int quick_mode)
 {
 	// the protocol asks for "conquer the world", the opposite of secret missions
 	out_set_typeofgame(*g_state, !secret_mission, fog_of_war, common_mission, armies1, armies2);
+	out_set_rules(*g_state, quick_mode ? RULES_DEFENSE_2 : RULES_TEG);
 }
 
 EMSCRIPTEN_KEEPALIVE void teg_client_start()

@@ -42,7 +42,7 @@ typedef struct _sgame {
 	bool cmission;	/**< with common secret mission or not */
 	bool fog_of_war;	/**< play with fog of war */
 	PSPLAYER player_fow;	/**< player who request a Fog of War command */
-	int reglas;		/**< reglas a jugar: TEG o RISK */
+	int reglas;		/**< RULES_TEG or RULES_DEFENSE_2 (common/protocol.h) */
 	PSPLAYER turno;		/**< de quien es el turno */
 	PSPLAYER empieza_turno;	/**< quien empezo el turno 1ro */
 	PSPLAYER old_turn;	/**< the player who had the previous turn */
