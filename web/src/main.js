@@ -307,6 +307,11 @@ const ICON_SOUND_ON = `<svg viewBox="0 0 22 24" width="22" height="22" fill="non
 const ICON_SOUND_OFF = `<svg viewBox="0 0 22 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><g opacity=".45">${WAVES}</g><path d="M3 21L19 3"/></svg>`;
 const placing = (s) => [STATUS.PLACE1, STATUS.PLACE2, STATUS.PLACE_CONTINENTS].includes(s);
 const attacking = (s) => [STATUS.ATTACK, STATUS.TURN_START, STATUS.MOVE].includes(s);
+/** In my turn after placing: the +2 of cards can be claimed. */
+const claiming = (s) => [STATUS.ATTACK, STATUS.MOVE, STATUS.REGROUP, STATUS.CARD].includes(s);
+/** Some cards chosen, all of them +2 (a country of mine, not used yet). */
+const claimable = (mine) => selectedCards.size > 0
+  && [...selectedCards].every((id) => mine.some((c) => c.id === id && c.owner === snap.numjug && !c.card.used));
 
 async function showGame(c, { host }) {
   client = c;
@@ -749,12 +754,8 @@ function hint(s) {
       return 'Podés seguir atacando, reagrupar o terminar el turno.';
     case STATUS.REGROUP:
       return 'Clic en el país de origen y después en el de destino (deben ser vecinos y tuyos).';
-    case STATUS.CARD: {
-      const bonus = snap.countries.some((c) => c.card.owner === snap.numjug && c.owner === snap.numjug && !c.card.used);
-      return bonus
-        ? 'Tenés tarjetas de países tuyos: doble clic en una para poner 2 ejércitos ahí. Después terminá el turno.'
-        : 'Terminá el turno cuando quieras.';
-    }
+    case STATUS.CARD:
+      return 'Terminá el turno cuando quieras.';
     case STATUS.IDLE:
       return 'Esperá tu turno.';
     default:
@@ -947,7 +948,6 @@ function renderCards(s) {
         else if (selectedCards.size < 3) selectedCards.add(c.id);
         scheduleRender();
       };
-      b.ondblclick = () => client.cardArmies(c.id);
       cardButtons.set(c.id, b);
       $('#cards').append(b);
     }
@@ -961,10 +961,17 @@ function renderCards(s) {
     b.classList.toggle('picked', selectedCards.has(c.id));
     b.classList.toggle('used', c.card.used);
     b.title = `${countryName(c.id)}: ${kind.name}.`
-      + (bonus ? ' Doble clic justo después de pedir tarjeta: 2 ejércitos en este país.' : '')
-      + ' Clic para elegirla para canjear.';
+      + (bonus ? ' Da 2 ejércitos en este país, una vez.' : '')
+      + ' Clic para elegirla.';
   }
   const picked = mine.filter((c) => selectedCards.has(c.id)).map((c) => c.card.kind);
+  if (claiming(s)) {
+    // after placing: the +2 of the chosen cards, which ends the turn (the
+    // rules give them "at the end of the turn"), without a word
+    $('#exchange').disabled = !claimable(mine);
+    $('#exchange').title = '';
+    return;
+  }
   $('#exchange').disabled = !placing(s) || !tradeable(picked);
   $('#exchange').title = !placing(s) ? 'Se canjea al colocar ejércitos, al principio de tu turno.'
     : picked.length !== 3 ? 'Elegí 3 tarjetas.'
@@ -1012,6 +1019,14 @@ function wireButtons() {
     if (confirm('¿Seguro que querés rendirte? Quedás afuera de la partida.')) client.surrender();
   };
   $('#exchange').onclick = () => {
+    if (claiming(snap.status)) {
+      const mine = snap.countries.filter((c) => c.card.owner === snap.numjug);
+      if (!claimable(mine)) return;
+      for (const id of selectedCards) client.cardArmies(id);
+      selectedCards.clear();
+      client.endTurn();
+      return;
+    }
     const [a, b, c] = selectedCards;
     if (client.exchange(a, b, c)) selectedCards.clear();
   };

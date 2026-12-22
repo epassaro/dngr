@@ -601,6 +601,8 @@ EMSCRIPTEN_KEEPALIVE void teg_client_get_card()
 	out_tarjeta(*g_state);
 }
 
+/* Claim the 2 armies of a card (the page ends the turn right after, as the
+ * rules give them "at the end of the turn") */
 EMSCRIPTEN_KEEPALIVE void teg_client_card_armies(int country)
 {
 	ejer2_out(*g_state, country);

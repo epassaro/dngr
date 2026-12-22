@@ -848,19 +848,10 @@ STATIC TEG_STATUS token_card(ServerState& state, std::shared_ptr<Transport> cons
 	tarjeta_sacar(&pP->tarjeta, pJ->numjug);
 
 	/*
-	 * Me fijo si el player es dueño del país que dice la tarjeta. Si es así
-	 * le agrego 2 fichas automaticamente como dice el reglamento.
+	 * A card of a country the player owns gives 2 armies there, but only
+	 * when the player claims them (TOKEN_EJER2), as with any other card of
+	 * an own country. Upstream placed them by itself here.
 	 */
-	if(pP->numjug == pJ->numjug) {
-		pP->ejercitos += 2;
-		pJ->tot_armies += 2;
-		tarjeta_usar(&pP->tarjeta);
-		if(! state.game.fog_of_war) {
-			netall_printf(state, "%s=%d,%d,%d\n", TOKEN_COUNTRY, pP->id, pP->numjug, pP->ejercitos);
-		} else {
-			fow_netall_printf(state, pP->id, "%s=%d,%d,%d\n", TOKEN_COUNTRY, pP->id, pP->numjug, pP->ejercitos);
-		}
-	}
 	connection->printf("%s=%d,%d\n", TOKEN_TARJETA, pP->id, pP->tarjeta.usada);
 
 	return TEG_STATUS_SUCCESS;
@@ -956,7 +947,9 @@ STATIC TEG_STATUS token_ejer2(ServerState& state, std::shared_ptr<Transport> con
 		goto error;
 	}
 
-	if(j->estado != PLAYER_STATUS_TARJETA) {
+	/* the rules: at the end of any turn of the player, not only after asking
+	 * for a card (the page ends the turn right after) */
+	if(j->estado < PLAYER_STATUS_TURNOSTART || j->estado > PLAYER_STATUS_TARJETA) {
 		goto error;
 	}
 

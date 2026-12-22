@@ -30,7 +30,10 @@ namespace teg::client
 TEG_STATUS ejer2_out(ClientState& state, int country)
 {
 	if(state.game.common.countries[ country ].numjug == who_am_i(state)) {
-		if(is_status(state, PLAYER_STATUS_TARJETA)) {
+		/* any moment of the player's turn after placing armies, as with
+		 * ending the turn (see out_endturn) */
+		PLAYER_STATUS const e = client_status(state);
+		if(e > PLAYER_STATUS_TURNOSTART && e < PLAYER_STATUS_TURNOEND) {
 			if(!tarjeta_es_usada(&state.game.common.countries[ country ].tarjeta)) {
 				tarjeta_usar(&state.game.common.countries[ country ].tarjeta);
 				state.ejer2.last_country = country;
