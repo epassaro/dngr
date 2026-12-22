@@ -199,6 +199,9 @@ while (Date.now() - t0 < SECONDS * 1000) {
       if (s.attack.src >= 0) await clickCountry(s.attack.src); // deselect: a second click on the source
       await clickCountry(plan.src);
       await clickCountry(plan.dst);
+      // the attack is offered in a popup first
+      const offer = await page.waitForSelector('.combat.preview button', { timeout: 2000 }).catch(() => null);
+      if (offer) await offer.click();
       attacksThisTurn++;
       count('attack');
       await sleep(250);

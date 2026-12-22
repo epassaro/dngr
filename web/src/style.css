@@ -213,12 +213,6 @@ label.inline { display: flex; gap: .4rem; align-items: center; margin: .3rem 0; 
 .hint-list .continent { background: color-mix(in srgb, #f5b400 35%, transparent); border-radius: 3px; padding: 0 .2rem; }
 .hint-list li.done .continent { background: none; padding: 0; }
 .hint-how { margin-top: .3rem !important; font-size: .8rem; color: var(--muted); }
-.dice { margin-top: .6rem; display: grid; gap: .3rem; }
-.dice-row { display: flex; gap: .3rem; align-items: center; font-size: .85rem; }
-.dice-row > span:first-child { min-width: 90px; }
-.dice-row .die { margin-right: .1rem; }
-.dice-row.atk > span:first-child { color: var(--atk); }
-.dice-row.def > span:first-child { color: var(--def); }
 
 .cards { display: flex; flex-wrap: wrap; gap: .35rem; margin-bottom: .4rem; }
 .tcard {
@@ -292,24 +286,52 @@ button.danger:hover:not(:disabled) { border-color: var(--danger); }
 .combat {
   position: absolute; z-index: 4; pointer-events: none;
   background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
-  padding: .4rem .55rem; box-shadow: 0 6px 18px #0003;
+  padding: .6rem .8rem; box-shadow: 0 6px 18px #0003;
   /* country | dice | losses: the columns line up whatever each side rolled */
-  display: grid; grid-template-columns: auto auto auto; gap: .25rem .45rem; align-items: center;
+  display: grid; grid-template-columns: auto auto auto; gap: .4rem .8rem; align-items: center;
   font-size: .85rem; animation: toast-in .2s ease-out;
 }
 .combat.leaving { opacity: 0; transition: opacity .35s; }
-.combat-repeat { grid-column: 1 / -1; pointer-events: auto; margin-top: .15rem; font-size: .8rem; padding: .25rem .5rem; }
+.combat-repeat { grid-column: 1 / -1; justify-self: center; pointer-events: auto; margin-top: .35rem; font-size: .8rem; padding: .2rem 1rem; line-height: 1.2; height: 1.75rem; }
+.combat-repeat.lost-fight { color: var(--danger); border-color: var(--danger); font-weight: 700; }
+.combat-repeat.won, .combat-move .won { color: var(--good); border-color: var(--good); font-weight: 700; }
+/* after a conquest: − ¡Victoria! Mover n +, in the button's place */
+.combat-move { grid-column: 1 / -1; justify-self: center; display: flex; gap: .3rem; margin-top: .35rem; pointer-events: auto; }
+.combat-move button { font-size: .8rem; padding: .2rem .6rem; line-height: 1.2; height: 1.75rem; }
+.combat-move button:not(.won) { width: 1.75rem; padding: 0; font-weight: 700; }
+/* ¡Victoria! pops in; a second later "Mover n" fades in and − + appear */
+.combat-move .won { min-width: 6.5rem; }
+.combat-move .won.celebrate { animation: victory .5s ease-out; }
+.combat-move .won .swap { display: inline-block; animation: swap-in .35s ease-out; }
+.combat-move button:not(.won) { transition: opacity .3s; }
+.combat-move:not(.ready) button:not(.won) { opacity: 0; }
+@keyframes victory { 0% { transform: scale(.6); opacity: 0; } 60% { transform: scale(1.15); opacity: 1; } 100% { transform: scale(1); } }
+@keyframes swap-in { from { transform: translateY(6px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .combat-move .won.celebrate, .combat-move .won .swap { animation: none; } }
 .combat-row { display: contents; }
 .combat-row .who { min-width: 78px; font-weight: 600; border-left: 4px solid var(--c); padding-left: .35rem; }
-.combat-row .dice-faces { display: flex; gap: .15rem; }
+.combat-row .dice-faces { display: flex; gap: .25rem; }
 .die {
   display: inline-grid; place-items: center; width: 24px; height: 24px;
   background: #fff; border: 2px solid #c0392b; border-radius: 5px;
   font: 700 14px/1 system-ui, sans-serif; color: #2b2620; box-shadow: 0 1px 2px #0003;
 }
 .die.def { border-color: #1f4fb8; }
-.combat-row .lost { min-width: 26px; text-align: right; font-weight: 700; color: var(--atk); }
+/* a die with its pips: the box of its side, black dots in a 3×3 grid */
+.die.pips { display: inline-grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); padding: 3px; place-items: center; }
+.die.pips i { width: 4px; height: 4px; border-radius: 50%; background: #2b2620; }
+.combat-row .lost { min-width: 26px; text-align: center; font-weight: 700; color: var(--atk); }
 .combat-row .lost.none { color: var(--good); }
+/* the same size before and after the dice: always room for 3 dice; the names
+   column fits the two countries of the fight, so short names leave no gap */
+.combat-row .who { white-space: nowrap; }
+.combat-row .who, .combat-row .dice-faces { min-width: 0; }
+.combat { grid-template-columns: auto 84px 26px; }
+/* with the odds option the last column fits ">0.99", before and after the dice alike */
+.combat.with-odds { grid-template-columns: auto 84px 42px; }
+.combat-row .odds { text-align: left; font-weight: 700; font-size: .8rem; color: var(--muted); }
+.die.blank { background: transparent; box-shadow: none; opacity: .45; }
+.stage .country.target { filter: drop-shadow(0 0 3px #0040ff) brightness(1.15); z-index: 1; } /* the attack the popup offers */
 .combat.rolling .die { animation: roll .45s ease-out; }
 @keyframes roll {
   0% { transform: rotate(-200deg) scale(.4); opacity: .2; }

@@ -16,7 +16,7 @@ msgid "Error, '%s' isnt one of your countries"
 msgstr "%s no es tuyo."
 
 msgid "Error, '%s' isnt frontier with '%s'"
-msgstr "%s no limita con %s."
+msgstr "No se puede avanzar desde %2$s a %1$s."
 
 msgid "Error, you cant attack your own countries ('%s')"
 msgstr "No podés atacar un país tuyo (%s)."

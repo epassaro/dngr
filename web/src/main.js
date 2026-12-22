@@ -3,7 +3,8 @@
 import { TegClient, STATUS } from './engine/client.js';
 import { TegHost } from './engine/host.js';
 import { hostRoom, joinGame, newRoomId } from './net/room.js';
-import { Attention, Banner, BoardFx, Sound, Toasts } from './ui/fx.js';
+import { chance, conquestChance } from './engine/odds.js';
+import { Attention, Banner, BoardFx, dieHTML, Sound, Toasts } from './ui/fx.js';
 import { startEditor } from './ui/editor.js';
 import { BoardView, loadTheme, PLAYER_COLORS } from './ui/map.js';
 import { saveGame, loadGame, deleteGame } from './engine/save.js';
@@ -144,7 +145,7 @@ async function startAsHost(id, name) {
       }
       const s = client?.snapshot();
       const me = s?.players.find((p) => p.numjug === s.numjug);
-      saveGame(id, { ...save, build: __BUILD__, hostName: me?.name ?? name });
+      saveGame(id, { ...save, build: __BUILD__, hostName: me?.name ?? name, odds: roomSettings.odds });
     },
   };
   const factories = { createTegServer, createTegRobot };
@@ -154,6 +155,8 @@ async function startAsHost(id, name) {
   const net = hostRoom(id, {
     onPeer: (peerId, send) => host.connect({ send, close: () => net.drop(peerId) }),
   });
+  hostNet = net;
+  if (resume) setRoomSettings({ odds: Boolean(resume.odds) });
 
   // The host's own player talks to the server through an in-page pipe.
   const link = host.connect({ send: (t) => client.receive(t), close: () => client.hangup() });
@@ -195,6 +198,7 @@ async function startAsGuest(id, name, observer) {
   const client = await TegClient.create(createTegClient, { log: console.debug, lang: LANG });
   const link = await joinGame(id);
   link.onReceive((t) => client.receive(t));
+  link.onSettings((settings) => setRoomSettings(settings));
   // Say goodbye right away when the tab closes: otherwise the host only
   // notices seconds later, and coming back with the same name would fail.
   addEventListener('pagehide', () => link.leave());
@@ -256,8 +260,11 @@ let board;
 let snap;
 let colorChoices = null;
 let selectedCards = new Set();
-let lastDice = '';
 let winnerNum = -1;
+/** Room settings outside the TEG protocol, chosen by the host when the game starts. */
+let roomSettings = { odds: false };
+/** The host's room, to tell the guests its settings. */
+let hostNet = null;
 /** The big notice on the map, after the mission dialog if it is open. */
 function showBanner(...args) {
   const dialog = $('#mission-dialog');
@@ -337,6 +344,7 @@ async function showGame(c, { host }) {
   sound = new Sound();
   toasts = new Toasts($('#map'));
   fx = new BoardFx(board);
+  fx.withOdds = roomSettings.odds;
   banner = new Banner($('#map'));
   const mute = $('#mute');
   const showMute = () => {
@@ -364,6 +372,12 @@ async function showGame(c, { host }) {
   // Placing armies changes the state without any event from the engine: redraw.
   board.addEventListener('country', (e) => {
     const now = client.snapshot();
+    // after a conquest, first how many armies go there: the popup asks and
+    // stays until answered
+    if (fx.moving) {
+      toasts.show('Primero elegí cuántos ejércitos movés.', { kind: 'bad', ms: 2500 });
+      return;
+    }
     // continent armies must go to their continent: do not let them be spent elsewhere
     if (e.primary && placing(now.status) && now.countries[e.country]?.owner === now.numjug) {
       const blocked = continentBlock(now, e.country);
@@ -377,6 +391,19 @@ async function showGame(c, { host }) {
       // choosing another attack: the popup's offer is over
       repeatPair = null;
       fx.closeCombat();
+    }
+    // an attack is not made at once: the popup shows both sides and asks
+    // (a mistaken tap on a phone costs nothing)
+    if (pendingAttack) {
+      pendingAttack = null;
+      fx.closeCombat();
+    }
+    const src = now.attack.src;
+    if (e.primary && src >= 0 && attacking(now.status) && now.whosTurn === now.numjug
+      && now.countries[e.country]?.owner !== now.numjug && client.adjacency()[src]?.includes(e.country)) {
+      offerAttack(src, e.country);
+      scheduleRender();
+      return;
     }
     // with an attack source chosen, another country of mine becomes the new source
     // (the engine would take it as the target and refuse it)
@@ -401,7 +428,7 @@ async function showGame(c, { host }) {
   if ($('#robot-speed').selectedIndex < 0) $('#robot-speed').value = '1400'; // stored value not offered
   $('#robot-speed').onchange = () => localStorage.setItem('teg-robot-speed', $('#robot-speed').value);
   // Handle for the end-to-end tests (web/test/e2e.mjs); only in development.
-  if (import.meta.env.DEV) window.__teg = { client, board, host };
+  if (import.meta.env.DEV) window.__teg = { client, board, host, fx };
   scheduleRender();
 }
 
@@ -529,8 +556,14 @@ function onGui(e) {
       // the conquest already moved one army (a.max is how many more can
       // go): ask for the total, from 1, and send the rest
       if (a.max <= 0) break;
-      askCount(`Conquistaste ${countryName(a.dst)}. ¿Cuántos ejércitos pasás desde ${countryName(a.src)}?`,
-        1, a.max + 1, (n) => { if (n > 1) client.moveAfterConquest(a.src, a.dst, n - 1); }, 1);
+      {
+        const move = (n) => { if (n > 1) client.moveAfterConquest(a.src, a.dst, n - 1); };
+        // in the combat popup, right under the dice; a dialog if it is gone
+        if (!fx.conquestMove({ min: 1, max: a.max + 1, onMove: move })) {
+          askCount(`Conquistaste ${countryName(a.dst)}. ¿Cuántos ejércitos pasás desde ${countryName(a.src)}?`,
+            1, a.max + 1, move, 1);
+        }
+      }
       break;
     case 'regroup':
       askCount(`¿Cuántos ejércitos pasás de ${countryName(a.src)} a ${countryName(a.dst)}?`,
@@ -607,13 +640,60 @@ function showCombat() {
   else if (iDefend) sound.outcome(result.attLost > result.defLost);
 }
 
+/** Applies the room settings here and, on the host, sends them to the guests. */
+function setRoomSettings(settings) {
+  roomSettings = { odds: Boolean(settings.odds) };
+  if (fx) fx.withOdds = roomSettings.odds;
+  hostNet?.setSettings(roomSettings);
+}
+
+/** The attack the popup offers before it is made: { src, dst }, or null. */
+let pendingAttack = null;
+
+function offerAttack(src, dst) {
+  const s = client.snapshot();
+  const side = (country) => {
+    const owner = playerByNum(s.countries[country]?.owner);
+    return {
+      country: countryName(country),
+      color: PLAYER_COLORS[owner?.color]?.fill ?? '#888',
+    };
+  };
+  // the dice each side will roll: the attacker up to 3 and leaving one behind,
+  // the defender up to 3 (2 in quick mode)
+  const armies = (c) => s.countries[c]?.armies ?? 1;
+  const attacker = { ...side(src), dice: Math.max(1, Math.min(3, armies(src) - 1)) };
+  const defender = { ...side(dst), dice: Math.max(1, Math.min(s.quickMode ? 2 : 3, armies(dst))) };
+  // the chance of conquering, attacking until one side cannot go on
+  // (not with fog of war hiding the defender's armies)
+  const known = s.countries[src]?.armies > 0 && s.countries[dst]?.armies > 0;
+  if (roomSettings.odds && known) {
+    const p = conquestChance(armies(src), armies(dst), s.quickMode ? 2 : 3);
+    attacker.odds = chance(p);
+    attacker.oddsTitle = `Chance de conquistar ${countryName(dst)} atacando hasta el final`;
+    defender.odds = chance(1 - p);
+    defender.oddsTitle = `Chance de que ${countryName(dst)} resista`;
+  }
+  pendingAttack = { src, dst };
+  fx.preview({
+    src, dst, attacker, defender,
+    onAttack: () => {
+      pendingAttack = null;
+      client.clickCountry(dst); // the engine attacks: the result replaces the popup
+      scheduleRender();
+    },
+  });
+}
+
 /** The attack the combat popup offers to repeat, while it still can be. */
 let repeatPair = null;
 
 /** Lets go of the country an attack or a regroup starts from, and of the combat popup. */
 function clearSelection() {
+  if (fx.moving) return; // the armies to move after a conquest are chosen first
   const s = client.snapshot();
   repeatPair = null;
+  pendingAttack = null;
   fx.closeCombat();
   if (s.attack.src >= 0) client.resetAttack();
   // the engine lets go of a regroup source when it is clicked again
@@ -682,9 +762,18 @@ function render() {
   const shown = finalBoard && s < STATUS.START ? finalBoard : snap;
   board.render(shown);
   if (repeatPair && !canRepeat(snap)) {
+    // the dice stay a moment, with how it ended
+    const won = snap.countries[repeatPair.dst]?.owner === snap.numjug;
+    const lost = snap.countries[repeatPair.src]?.armies <= 1;
+    fx.endRepeat(won ? 'won' : lost ? 'lost' : null);
     repeatPair = null;
+  }
+  // the offered attack goes away with its source (deselected, turn over)
+  if (pendingAttack && (snap.attack.src !== pendingAttack.src || !attacking(s) || !myTurn)) {
+    pendingAttack = null;
     fx.closeCombat();
   }
+  board.mark('target', (c) => pendingAttack && c.id === pendingAttack.dst, shown);
   // where the continent armies still have to go
   const owedIds = placing(s) ? new Set(owedContinents(snap).map((c) => c.id)) : new Set();
   board.mark('needs', (c) => c.owner === snap.numjug && owedIds.has(c.continent), shown);
@@ -731,7 +820,6 @@ function render() {
   // the mission belongs to the game in course only
   if (s < STATUS.START || s === STATUS.GAMEOVER) $('#mission-panel').hidden = true;
 
-  renderDice();
   renderCards(s);
 }
 
@@ -954,29 +1042,6 @@ function renderColors() {
   }));
 }
 
-function renderDice() {
-  const d = snap.dice;
-  const key = JSON.stringify(d);
-  const box = $('#dice');
-  // with fog of war one of the two countries may be hidden (-1), not both
-  if ((d.src < 0 && d.dst < 0) || d.srcDice[0] === 0 || key === lastDice) return;
-  lastDice = key;
-  const row = (label, values, cls) => {
-    const div = document.createElement('div');
-    div.className = `dice-row ${cls}`;
-    div.append(Object.assign(document.createElement('span'), { textContent: label }));
-    for (const v of values.filter((n) => n > 0)) {
-      div.append(Object.assign(document.createElement('span'), { className: `die ${cls}`, textContent: String(v) }));
-    }
-    return div;
-  };
-  box.replaceChildren(
-    row(countryName(d.src), d.srcDice, 'atk'),
-    row(countryName(d.dst), d.dstDice, 'def'),
-  );
-  box.hidden = false;
-}
-
 // Card kinds of the engine (common/tarjeta.h) and how they are shown.
 const CARD_KINDS = {
   1: { icon: '⛵', name: 'galeón' },
@@ -1066,6 +1131,8 @@ function wireButtons() {
       fogOfWar: $('#opt-fog').checked,
       quickMode: $('#opt-quick').checked,
     });
+    // only now, never during the game
+    setRoomSettings({ odds: $('#opt-odds').checked });
     client.start();
   };
   $('#send-armies').onclick = () => client.sendArmies();

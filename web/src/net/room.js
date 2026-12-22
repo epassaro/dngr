@@ -30,6 +30,9 @@ function open(roomId) {
 export function hostRoom(roomId, { onPeer }) {
   const { room, teg, hello } = open(roomId);
   const peers = new Map();
+  // room settings outside the TEG protocol (odds shown or not), sent with the
+  // greeting and again to everyone when they change
+  let settings = {};
 
   const attach = (peerId) => {
     if (peers.has(peerId)) return peers.get(peerId);
@@ -39,7 +42,7 @@ export function hostRoom(roomId, { onPeer }) {
   };
 
   room.onPeerJoin(({ peerId }) => {
-    hello.send('host', { target: peerId });
+    hello.send(settings, { target: peerId });
   });
   room.onPeerLeave(({ peerId }) => {
     const link = peers.get(peerId);
@@ -50,6 +53,11 @@ export function hostRoom(roomId, { onPeer }) {
 
   return {
     room,
+    /** Room settings for every guest, now and for those who come later. */
+    setSettings(value) {
+      settings = { ...value };
+      hello.send(settings);
+    },
     /** Forget a peer the TEG server dropped. */
     drop(peerId) {
       peers.delete(peerId);
@@ -60,13 +68,16 @@ export function hostRoom(roomId, { onPeer }) {
 
 /**
  * Guest side. Resolves once the host is found with
- * { send(text), onReceive(fn), onHostLost(fn), leave() }.
+ * { send(text), onReceive(fn), onHostLost(fn), onSettings(fn), leave() };
+ * onSettings gets the host's room settings now and whenever they change.
  */
 export function joinGame(roomId, { timeoutMs = 30000 } = {}) {
   const { room, teg, hello } = open(roomId);
   let hostId = null;
   let receive = () => {};
   let lost = () => {};
+  let settings = {};
+  let onSettings = () => {};
   const pending = [];
 
   teg.onMessage((text, { peerId }) => {
@@ -83,15 +94,23 @@ export function joinGame(roomId, { timeoutMs = 30000 } = {}) {
       reject(new Error('No se encontró al anfitrión de la sala.'));
     }, timeoutMs);
 
-    hello.onMessage((_, { peerId }) => {
-      if (hostId) return;
+    hello.onMessage((data, { peerId }) => {
+      if (hostId) {
+        if (peerId === hostId) {
+          settings = typeof data === 'object' && data ? data : {};
+          onSettings(settings);
+        }
+        return;
+      }
       hostId = peerId;
+      settings = typeof data === 'object' && data ? data : {};
       clearTimeout(timer);
       for (const text of pending.splice(0)) teg.send(text, { target: hostId });
       resolve({
         send: (text) => teg.send(text, { target: hostId }),
         onReceive: (fn) => { receive = fn; },
         onHostLost: (fn) => { lost = fn; },
+        onSettings: (fn) => { onSettings = fn; fn(settings); },
         leave: () => room.leave(),
       });
     });
