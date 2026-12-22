@@ -137,14 +137,14 @@
           <h2>Acciones</h2>
           <p id="hint" class="hint"></p>
           <div class="row wrap">
-            <button id="send-armies" class="primary">Enviar ejércitos</button>
-            <button id="regroup" class="act act-regroup">⇄ Reagrupar</button>
+            <button id="send-armies" class="primary">➡️ Enviar ejércitos</button>
+            <button id="regroup" class="act act-regroup">↔️ Reagrupar</button>
             <button id="get-card" class="act act-card">🃏 Pedir tarjeta</button>
           </div>
           <div id="dice" class="dice" hidden></div>
           <div class="row end-row">
-            <button id="end-turn" class="primary">Terminar turno</button>
-            <button id="surrender" class="danger-fill">Rendirse</button>
+            <button id="end-turn" class="primary">⏭️ Terminar turno</button>
+            <button id="surrender" class="danger-fill">🏳️ Rendirse</button>
           </div>
         </section>
 
@@ -159,7 +159,7 @@
           <h2>Tus tarjetas</h2>
           <div id="cards" class="cards"></div>
           <p class="card-rule">Canje: 3 iguales o 3 distintas. ⭐ sirve para cualquiera.</p>
-          <button id="exchange" disabled>Canjear tarjetas</button>
+          <button id="exchange" disabled>🪙 Canjear tarjetas</button>
         </section>
 
         <section class="panel log-panel">
@@ -178,8 +178,11 @@
   <dialog id="count-dialog">
     <form method="dialog">
       <p id="count-text"></p>
-      <input id="count" type="range" min="0" max="1" value="1">
-      <output id="count-value"></output>
+      <div class="stepper">
+        <button type="button" id="count-minus" aria-label="Uno menos">−</button>
+        <output id="count-value"></output>
+        <button type="button" id="count-plus" aria-label="Uno más">+</button>
+      </div>
       <menu>
         <button value="cancel" id="count-cancel">Cancelar</button>
         <button value="ok" class="primary">Mover</button>

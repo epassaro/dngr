@@ -188,9 +188,10 @@ export class BoardFx {
 
   /**
    * Popup between the two countries of a combat with both rolls and the
-   * losses. A new combat replaces the previous popup.
+   * losses. A new combat replaces the previous popup. With onRepeat it gets
+   * a "Repetir ataque" button and stays until closeCombat().
    */
-  combat({ src, dst, srcDice, dstDice, attacker, defender }) {
+  combat({ src, dst, srcDice, dstDice, attacker, defender, onRepeat }) {
     const a = src >= 0 ? this.anchor(src) : null;
     const b = dst >= 0 ? this.anchor(dst) : null;
     const at = a && b ? { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } : a ?? b;
@@ -210,14 +211,23 @@ export class BoardFx {
       return `<div class="combat-row">
         <span class="who" style="--c:${side.color}">${side.country}</span>
         <span class="dice-faces">${dice}</span>
-        <span class="lost">${lost ? `−${lost}` : '✓'}</span>
+        <span class="lost${lost ? '' : ' none'}">${lost ? `−${lost}` : '✓'}</span>
       </div>`;
     };
 
     this.popup?.remove();
     const el = document.createElement('div');
     el.className = 'combat';
+    el.dataset.src = src;
+    el.dataset.dst = dst;
     el.innerHTML = row(attacker, att, attLost, 'atk') + row(defender, def, defLost, 'def');
+    if (onRepeat) {
+      const btn = document.createElement('button');
+      btn.className = 'combat-repeat';
+      btn.textContent = '↻ Repetir ataque';
+      btn.onclick = onRepeat;
+      el.append(btn);
+    }
     this.board.container.append(el);
     // keep it inside the map
     const c = this.board.container.getBoundingClientRect();
@@ -228,11 +238,18 @@ export class BoardFx {
     if (!reducedMotion()) el.classList.add('rolling');
     this.popup = el;
     clearTimeout(this.popupTimer);
-    this.popupTimer = setTimeout(() => {
-      el.classList.add('leaving');
-      setTimeout(() => el.remove(), 400);
-    }, 2800);
+    if (!onRepeat) this.popupTimer = setTimeout(() => this.closeCombat(), 2800);
     return { attLost, defLost };
+  }
+
+  /** Fade out the combat popup, if any. */
+  closeCombat() {
+    const el = this.popup;
+    if (!el) return;
+    this.popup = null;
+    clearTimeout(this.popupTimer);
+    el.classList.add('leaving');
+    setTimeout(() => el.remove(), 400);
   }
 }
 

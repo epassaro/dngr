@@ -294,6 +294,11 @@ async function showGame(c, { host }) {
         return;
       }
     }
+    if (repeatPair) {
+      // choosing another attack: the popup's offer is over
+      repeatPair = null;
+      fx.closeCombat();
+    }
     const before = now.placing.total;
     client.clickCountry(e.country, e.primary);
     const after = client.snapshot().placing.total;
@@ -422,8 +427,11 @@ function onGui(e) {
       }
       break;
     case 'moveAfterConquest':
-      askCount(`Conquistaste ${countryName(a.dst)}. ¿Cuántos ejércitos más pasás desde ${countryName(a.src)}?`,
-        0, a.max, (n) => { if (n > 0) client.moveAfterConquest(a.src, a.dst, n); });
+      // the conquest already moved one army (a.max is how many more can
+      // go): ask for the total, from 1, and send the rest
+      if (a.max <= 0) break;
+      askCount(`Conquistaste ${countryName(a.dst)}. ¿Cuántos ejércitos pasás desde ${countryName(a.src)}?`,
+        1, a.max + 1, (n) => { if (n > 1) client.moveAfterConquest(a.src, a.dst, n - 1); }, 1);
       break;
     case 'regroup':
       askCount(`¿Cuántos ejércitos pasás de ${countryName(a.src)} a ${countryName(a.dst)}?`,
@@ -482,9 +490,12 @@ function showCombat() {
     return { country: countryName(country), color: PLAYER_COLORS[owner?.color]?.fill ?? '#888' };
   };
   fx.fighting(d.src, d.dst);
+  const mine = s.countries[d.src]?.owner === s.numjug && s.whosTurn === s.numjug;
+  repeatPair = mine ? { src: d.src, dst: d.dst } : null;
   const result = fx.combat({
     src: d.src, dst: d.dst, srcDice: d.srcDice, dstDice: d.dstDice,
     attacker: side(d.src), defender: side(d.dst),
+    onRepeat: mine ? repeatAttack : null,
   });
   sound.dice();
   if (!result) return;
@@ -493,6 +504,21 @@ function showCombat() {
   const iDefend = s.countries[d.dst]?.owner === s.numjug;
   if (iAttack) sound.outcome(result.defLost >= result.attLost);
   else if (iDefend) sound.outcome(result.attLost > result.defLost);
+}
+
+/** The attack the combat popup offers to repeat, while it still can be. */
+let repeatPair = null;
+
+function canRepeat(s, pair = repeatPair) {
+  if (!pair || s.status !== STATUS.ATTACK || s.whosTurn !== s.numjug) return false;
+  const src = s.countries[pair.src];
+  const dst = s.countries[pair.dst];
+  return src?.owner === s.numjug && src.armies > 1 && dst && dst.owner !== s.numjug;
+}
+
+function repeatAttack() {
+  if (canRepeat(client.snapshot())) client.repeatAttack();
+  else fx.closeCombat();
 }
 
 /** Animate what changed on the board since the previous render. */
@@ -543,6 +569,10 @@ function render() {
   // after a game the server resets the map: keep showing how it ended
   const shown = finalBoard && s < STATUS.START ? finalBoard : snap;
   board.render(shown);
+  if (repeatPair && !canRepeat(snap)) {
+    repeatPair = null;
+    fx.closeCombat();
+  }
   // where the continent armies still have to go
   const owedIds = placing(s) ? new Set(owedContinents(snap).map((c) => c.id)) : new Set();
   board.mark('needs', (c) => c.owner === snap.numjug && owedIds.has(c.continent), shown);
@@ -797,7 +827,7 @@ function renderDice() {
 const CARD_KINDS = {
   1: { icon: '⛵', name: 'galeón' },
   4: { icon: '💥', name: 'cañón' },
-  8: { icon: '🎈', name: 'globo' },
+  8: { icon: '🪂', name: 'globo' },
   16: { icon: '⭐', name: 'comodín' },
 };
 
@@ -948,17 +978,25 @@ function wireButtons() {
   }
 }
 
-function askCount(text, min, max, done) {
+function askCount(text, min, max, done, initial = max) {
   const dialog = $('#count-dialog');
-  const input = $('#count');
+  let value = initial;
+  const show = () => {
+    $('#count-value').textContent = String(value);
+    $('#count-minus').disabled = value <= min;
+    $('#count-plus').disabled = value >= max;
+  };
+  const step = (d) => { value = Math.min(max, Math.max(min, value + d)); show(); };
   $('#count-text').textContent = text;
-  input.min = String(min);
-  input.max = String(max);
-  input.value = String(max);
-  $('#count-value').textContent = input.value;
-  input.oninput = () => { $('#count-value').textContent = input.value; };
+  $('#count-minus').onclick = () => step(-1);
+  $('#count-plus').onclick = () => step(1);
+  dialog.onkeydown = (e) => {
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowDown' || e.key === '-') { step(-1); e.preventDefault(); }
+    if (e.key === 'ArrowRight' || e.key === 'ArrowUp' || e.key === '+') { step(1); e.preventDefault(); }
+  };
+  show();
   dialog.onclose = () => {
-    if (dialog.returnValue === 'ok') done(Number(input.value));
+    if (dialog.returnValue === 'ok') done(value);
     scheduleRender();
   };
   dialog.returnValue = '';
