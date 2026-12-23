@@ -71,6 +71,10 @@ original (candidatos a mandar a `wfx/teg`):
 - **Tarjetas**: el servidor ya no pone solo los 2 ejércitos de una tarjeta
   propia recién recibida; se reclaman con `ejer2` al final de cualquier turno
   (`server/play.cpp`, `client/ejer2.cpp`).
+- **Tarjetas de un jugador que sale**: el que elimina a otro hereda sus
+  tarjetas, como dice el reglamento; al rendirse vuelven al mazo. El original
+  las dejaba fuera del juego (`token_attack()`, `token_surrender()`,
+  `server/play.cpp`).
 - **Dados con niebla de guerra**: el cliente rechazaba el país `-1` que manda
   el servidor para un ataque oculto (`clitok_dados()`, `client/inputfd.cpp`).
 - **Volver a entrar**: `token_typeofgame()` tenía la condición al revés y

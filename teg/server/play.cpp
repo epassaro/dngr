@@ -706,6 +706,25 @@ STATIC TEG_STATUS token_attack(ServerState& state, std::shared_ptr<Transport> co
 			con_text_out(state, M_INF, _("Player %s(%d) lost the game\n"), pJ_dst->name, pJ_dst->numjug);
 			netall_printf(state, "%s=%d\n", TOKEN_LOST, pJ_dst->numjug);
 			player_poner_perdio(state, pJ_dst);
+
+			/*
+			 * The rules: whoever eliminates a color inherits its country
+			 * cards. Upstream left them with the loser, out of the game.
+			 * They come unclaimed: the 2 armies of a card of an own country
+			 * are the new owner's to claim.
+			 */
+			if(pJ_dst->tot_cards > 0) {
+				for(int i = 0; i < static_cast<int>(COUNTRIES_CANT); i++) {
+					TARJETA& t = state.game.common.countries[i].tarjeta;
+					if(t.numjug == pJ_dst->numjug) {
+						tarjeta_desusar(&t);
+						tarjeta_sacar(&t, pJ_src->numjug);
+					}
+				}
+				pJ_src->tot_cards += pJ_dst->tot_cards;
+				pJ_dst->tot_cards = 0;
+				token_enum_cards(state, connection, NULL);
+			}
 		}
 
 		/* Did 'src' player win the game ? */
@@ -1422,6 +1441,14 @@ TEG_STATUS token_surrender(ServerState& state, std::shared_ptr<Transport> const&
 	con_text_out(state, M_INF, _("Player %s(%d) abandoned the game\n"), pJ->name, pJ->numjug);
 
 	netall_printf(state, "%s=%d\n", TOKEN_SURRENDER, pJ->numjug);
+
+	/* the cards go back to the deck (upstream kept them out of the game) */
+	for(int i = 0; i < static_cast<int>(COUNTRIES_CANT); i++) {
+		if(state.game.common.countries[i].tarjeta.numjug == pJ->numjug) {
+			tarjeta_poner(&state.game.common.countries[i].tarjeta);
+		}
+	}
+	pJ->tot_cards = 0;
 
 	player_del_soft(state, pJ);
 
