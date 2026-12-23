@@ -271,6 +271,10 @@ function showBanner(...args) {
   if (dialog.open) dialog.addEventListener('close', () => banner.show(...args), { once: true });
   else banner.show(...args);
 }
+/** Players who surrendered in the game in course (a white flag by their name). */
+const surrendered = new Set();
+/** Players eliminated in the game in course (a skull by their name). */
+const eliminated = new Set();
 /** The mission dialog was shown in this game. */
 let missionTold = false;
 /** Countries conquered in my current turn (a card needs at least one). */
@@ -493,6 +497,8 @@ function onGui(e) {
     case 'start':
       showMission(false);
       missionTold = false;
+      surrendered.clear();
+      eliminated.clear();
       colorChoices = null;
       winnerNum = -1;
       finalBoard = null;
@@ -579,10 +585,12 @@ function onGui(e) {
       sound.chime();
       break;
     case 'lost':
+      eliminated.add(a.numjug);
       log(`${nameOf(a.numjug)} perdió.`, 'system');
       toasts.show(`☠️ ${who(a.numjug)} quedó eliminado.`, { kind: 'bad', ms: 5000 });
       break;
     case 'surrender':
+      surrendered.add(a.numjug);
       log(`${nameOf(a.numjug)} se rindió.`, 'system');
       break;
     case 'winner': {
@@ -810,10 +818,12 @@ function render() {
   $('#get-card').disabled = Boolean(certain);
   $('#get-card').title = certain ? refusal : '';
   show('#end-turn', attacking(s) || s === STATUS.REGROUP || s === STATUS.CARD);
-  const h = hint(s);
+  const outOfGame = outReason(snap.players.find((p) => p.numjug === snap.numjug));
+  const h = outOfGame === 'surrender' ? 'Te rendiste. Podés seguir mirando la partida.'
+    : outOfGame === 'lost' ? 'Quedaste eliminado. Podés seguir mirando la partida.' : hint(s);
   if (typeof h === 'string') $('#hint').textContent = h;
   else $('#hint').replaceChildren(...h);
-  show('#surrender', s >= STATUS.START && s !== STATUS.GAMEOVER);
+  show('#surrender', s >= STATUS.START && s !== STATUS.GAMEOVER && !outOfGame);
   // hide the row when neither button is there
   $('.end-row').hidden = $('#end-turn').hidden && $('#surrender').hidden;
 
@@ -934,41 +944,69 @@ function hint(s) {
  * player after the one that opened the previous round.
  */
 function turnOrder() {
-  const list = snap.players;
+  // those out of the game (surrendered, eliminated) play no more: at the end, without a number
+  const out = snap.players.filter(isOut);
+  const list = snap.players.filter((p) => !out.includes(p));
   const start = list.findIndex((p) => p.numjug === snap.whoStartedRound);
-  if (snap.status < STATUS.START || start < 0) return { order: list, played: new Set() };
-  const order = [...list.slice(start), ...list.slice(0, start)];
+  if (!gameOn() || start < 0) return { order: [...list, ...out], played: new Set(), out };
+  const order = [...list.slice(start), ...list.slice(0, start), ...out];
   // those before the current player already had their turn this round
   const current = order.findIndex((p) => p.numjug === snap.whosTurn);
   const played = new Set(current > 0 ? order.slice(0, current).map((p) => p.numjug) : []);
-  return { order, played };
+  return { order, played, out };
 }
+
+/**
+ * A game is being played: someone is in it (my own status is game over once
+ * I surrendered or was eliminated).
+ */
+const gameOn = () => snap.status >= STATUS.START || snap.players.some((p) => p.status >= STATUS.START);
+
+/**
+ * Why \p p left the game in course: 'surrender', 'lost' or null. Known from
+ * the server's notices; after a reload, guessed from the board: whoever
+ * surrendered keeps their countries, whoever was eliminated has none.
+ */
+function outReason(p) {
+  if (!p || p.numjug === winnerNum) return null;
+  if (surrendered.has(p.numjug)) return 'surrender';
+  if (eliminated.has(p.numjug)) return 'lost';
+  if (p.status === STATUS.GAMEOVER && gameOn() && !finalBoard) return p.countries === 0 ? 'lost' : 'surrender';
+  return null;
+}
+const isOut = (p) => Boolean(outReason(p));
 
 function renderPlayers(myTurn) {
   const ul = $('#players');
-  const { order, played } = turnOrder();
-  const inGame = snap.status >= STATUS.START && snap.roundNumber > 0;
+  const { order, played, out } = turnOrder();
+  const inGame = gameOn() && snap.roundNumber > 0;
   ul.classList.toggle('in-game', inGame);
   ul.replaceChildren(...order.map((p, i) => {
     const li = document.createElement('li');
     const color = PLAYER_COLORS[p.color];
     const turn = p.numjug === snap.whosTurn;
     li.classList.toggle('turn', turn);
+    const gone = out.includes(p);
     li.classList.toggle('played', inGame && played.has(p.numjug));
     if (inGame) {
-      li.title = turn ? 'Está jugando' : played.has(p.numjug) ? 'Ya jugó en esta ronda' : 'Todavía no jugó en esta ronda';
+      li.title = gone ? 'Fuera de la partida' : turn ? 'Está jugando'
+        : played.has(p.numjug) ? 'Ya jugó en esta ronda' : 'Todavía no jugó en esta ronda';
     }
     li.classList.toggle('me', p.numjug === snap.numjug);
     li.classList.toggle('winner', p.numjug === winnerNum);
-    li.classList.toggle('out', p.status === STATUS.GAMEOVER && p.numjug !== winnerNum);
+    li.classList.toggle('out', gone);
     const dot = document.createElement('span');
     dot.className = 'dot';
     dot.style.background = color?.fill ?? '#bbb';
     // position in the round, or ▶ for the one playing
-    if (inGame) dot.textContent = turn ? '▶' : String(i + 1);
+    if (inGame && !gone) dot.textContent = turn ? '▶' : String(i + 1);
     const name = document.createElement('span');
     name.className = 'pname';
     name.textContent = `${p.numjug === winnerNum ? '🏆 ' : ''}${p.name}${p.human ? '' : ' 🤖'}${p.numjug === snap.numjug ? ' (vos)' : ''}`;
+    // why a player is out of the game, at the end of the name
+    const why = outReason(p);
+    if (why === 'surrender') name.append(' ', Object.assign(document.createElement('span'), { className: 'why-out', textContent: '🏳️', title: 'Se rindió' }));
+    else if (why === 'lost') name.append(' ', Object.assign(document.createElement('span'), { className: 'why-out', textContent: '☠️', title: 'Quedó eliminado' }));
     const stats = document.createElement('span');
     stats.className = 'stats';
     if (p.countries >= 0) stats.textContent = `${p.countries} países · ${p.armies} ej. · ${p.cards} tarj.`;

@@ -192,7 +192,10 @@ label.inline { display: flex; gap: .4rem; align-items: center; margin: .3rem 0; 
 }
 .players.in-game { --dot: 18px; }
 .players.in-game li { grid-template-columns: 18px 1fr; }
-.players li.out { opacity: .45; text-decoration: line-through; }
+/* out of the game: greyed, but the 🏳️ or ☠️ that says why in full colour */
+.players li.out .dot, .players li.out .stats { opacity: .45; }
+.players li.out .pname { color: color-mix(in srgb, var(--ink) 45%, transparent); }
+.players li.out .why-out { color: var(--ink); } /* an emoji takes the alpha of its colour: opaque here */
 .players li.winner .pname { font-weight: 700; }
 .players .dot { width: 14px; height: 14px; border-radius: 50%; border: 1px solid #0005; margin-top: 2px; }
 .players .stats { grid-column: 2; font-size: .8rem; color: var(--muted); }
