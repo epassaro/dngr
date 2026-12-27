@@ -26,7 +26,6 @@ async function open(label) {
   const page = await ctx.newPage();
   await page.setViewport({ width: 1300, height: 820 });
   page.on('pageerror', (e) => console.log(`[${label} pageerror] ${e.message}`));
-  page.on('dialog', (d) => d.accept()); // confirm() of "Rendirse"
   return { ctx, page };
 }
 const text = (page, sel) => page.$eval(sel, (e) => e.textContent).catch(() => '');
@@ -104,7 +103,11 @@ if (process.env.VERBOSE) {
 const surrenderVisible = await host.page.$eval('#surrender', (e) => !e.hidden);
 check('surrender button visible during the game', surrenderVisible);
 if (surrenderVisible) {
+  // the secret mission is told in a dialog at the start: close it first
+  if (await host.page.$('#mission-dialog[open]')) await host.page.click('#mission-dialog button');
   await host.page.click('#surrender');
+  await host.page.waitForSelector('#ask-dialog[open]', { timeout: 5000 });
+  await host.page.click('#ask-yes');
   await sleep(2500);
   const log = await host.page.$$eval('#log li', (els) => els.map((e) => e.textContent).slice(-6));
   check('surrender takes effect', log.some((t) => /rindi/i.test(t)), log.join(' | '));
