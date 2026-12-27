@@ -3,6 +3,8 @@
 Port de [Tenés Empanadas Graciela](https://github.com/wfx/teg) a WebAssembly,
 para jugar en el navegador con amigos, **punto a punto (P2P)** y sin servidor.
 
+**Jugar: https://epassaro.github.io/teg-wasm/**
+
 - El juego es el código original de TEG (C++) compilado con Emscripten: servidor,
   cliente y robots.
 - Quien crea la partida es el **anfitrión**: el servidor de TEG y los robots corren
@@ -113,7 +115,8 @@ Para probar en una sola máquina, abrí la partida en una pestaña y el link de
 invitación en otra ventana (o en otro navegador).
 
 `web/dist/` es un sitio 100% estático: se puede publicar en GitHub Pages,
-Netlify, etc. No hace falta backend.
+Netlify, etc. No hace falta backend. Cada push a `master` lo compila, corre
+`npm test` y lo publica en GitHub Pages (`.github/workflows/pages.yml`).
 
 ## Limitaciones conocidas
 
@@ -126,5 +129,5 @@ Netlify, etc. No hace falta backend.
 
 ## Licencia
 
-GPL v2, igual que TEG. El código de `teg/` y los temas son de sus autores
+GPL v2 (ver `LICENSE`), igual que TEG. El código de `teg/` y los temas son de sus autores
 originales (ver `teg/AUTHORS` y `teg/PEOPLE`).
