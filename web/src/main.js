@@ -134,11 +134,11 @@ async function offerSaved() {
   const [n, unit] = minutes < 60 ? [minutes, 'minute'] : minutes < 1440 ? [Math.round(minutes / 60), 'hour'] : [Math.round(minutes / 1440), 'day'];
   const when = new Intl.RelativeTimeFormat(LANG, { numeric: 'auto' }).format(-n, unit);
   const rivals = new Intl.ListFormat(LANG).format(saved.rivals ?? []);
-  $('#resume-note').textContent = `Ronda ${saved.round}${rivals ? `, con ${rivals}` : ''} (${minutes < 1 ? 'recién' : when}). Sigue desde el comienzo del turno en curso.`;
-  $('#home-resume').hidden = false;
-  $('#create').classList.remove('primary');
-  $('#join').classList.remove('primary');
-  $('#create-note').textContent = 'Si empezás otra partida, la guardada se pierde.';
+  $('#resume-note').textContent = `Ronda ${saved.round} · ${minutes < 1 ? 'recién' : when}${rivals && ` · con ${rivals}`}`;
+  $('#resume').hidden = false;
+  $('#resume-or').textContent = roomId ? 'o entrá como invitado' : 'o creá otra';
+  $('#resume-or').hidden = false;
+  $('#create-note').textContent = 'La partida guardada se pierde al empezar la nueva.';
   $('#resume').onclick = async () => {
     $('#resume').disabled = true;
     sessionStorage.setItem(`teg-host:${saved.room}`, '1');
@@ -223,7 +223,7 @@ async function startAsHost(id, name, { resume: resuming = isHost } = {}) {
         hostName: me?.name ?? name,
         odds: roomSettings.odds,
         // told when it is offered on the home screen
-        round: s?.roundNumber ?? 1,
+        round: save.round ?? Math.max(1, s?.roundNumber ?? 1),
         rivals: s?.players.filter((p) => p.numjug !== s.numjug).map((p) => p.name) ?? [],
       });
     },

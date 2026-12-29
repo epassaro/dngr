@@ -25,7 +25,7 @@ export class TegHost {
    *   robotDelayMs: number, or function returning it, of milliseconds each
    *   robot move (placing, attacking, moving, ending the turn) waits before
    *   reaching the server, so people can follow what the robots do.
-   *   onSave({ memory, turnLine, robots }) when a phase starts, onSave(null)
+   *   onSave({ memory, turnLine, round, robots }) when a phase starts, onSave(null)
    *   when the game ends.
    */
   static async create(factories, options = {}) {
@@ -157,6 +157,7 @@ export class TegHost {
     this.onSave({
       memory: new Uint8Array(this.server.wasmMemory.buffer).slice(),
       turnLine: this.turnLine,
+      round: Number(this.round?.split(',')[1]) || null, // "who started,number"
       robots: [...this.robots].map((r) => r.name).filter(Boolean),
     });
   }

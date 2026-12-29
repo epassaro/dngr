@@ -109,7 +109,18 @@ label.inline { display: flex; gap: .4rem; align-items: center; margin: .3rem 0; 
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 1.5rem; }
 .home-card { width: min(420px, 92vw); text-align: center; }
 .home-card label { text-align: left; }
-.home-card :is(button.primary, #create, #join) { width: 100%; padding: .7rem; font-size: 1.05rem; }
+.home-card button.primary { width: 100%; padding: .7rem; font-size: 1.05rem; }
+
+/* a saved game: one light card to tap, so "Crear partida" stays the only filled button */
+.saved-game:not([hidden]) {
+  display: flex; align-items: center; gap: .8rem; width: 100%; padding: .75rem .9rem;
+  background: var(--highlight); border-color: transparent; text-align: left;
+}
+.saved-game:hover:not(:disabled) { border-color: var(--accent); }
+.saved-game .play { color: var(--accent); display: grid; flex: none; }
+.or:not([hidden]) { display: flex; align-items: center; gap: .75rem; margin: 1rem 0 .6rem; }
+.or::before, .or::after { content: ''; flex: 1; border-top: 1px solid var(--line); }
+.saved-game #resume-note { display: block; margin-top: .1rem; }
 
 /* Game layout */
 #game { display: flex; flex-direction: column; }
@@ -523,7 +534,7 @@ button.act-card { --a: #6a4ba3; }
   :root:not([data-theme="light"]) button.act-card { --a: #b79cf0; }
 }
 
-.home-card #name { text-align: center; font-size: 1.05rem; }
+.home-card #name { width: 100%; margin-bottom: .6rem; text-align: center; font-size: 1.05rem; }
 
 /* countries of continents that still need their armies */
 .stage .country.needs { filter: drop-shadow(0 0 3px #f5b400) drop-shadow(0 0 2px #f5b400) brightness(1.12); animation: needs 1.6s ease-in-out infinite; }
