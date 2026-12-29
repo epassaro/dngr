@@ -16,7 +16,8 @@ const NEUTRAL = { fill: '#bebebe', text: '#000' };
 
 const loadImage = (url) => new Promise((resolve, reject) => {
   const img = new Image();
-  img.onload = () => resolve(img);
+  // decoded too, so it is painted the moment it enters the page
+  img.onload = () => img.decode().catch(() => {}).then(() => resolve(img));
   img.onerror = () => reject(new Error(`No se pudo cargar ${url}`));
   img.src = url;
 });
@@ -157,28 +158,28 @@ export class BoardView extends EventTarget {
   }
 
   async setTheme(theme) {
+    // everything loaded first: the board appears whole and in its final size
+    // (until then, the previous theme stays)
+    const loading = this.loading = {};
+    const [boardEl, ...images] = await Promise.all([theme.board, ...theme.countries.map((c) => c.file)].map(loadImage));
+    if (this.loading !== loading) return; // another theme was chosen meanwhile
+
+    const first = !this.theme;
     this.theme = theme;
     this.stage.replaceChildren();
     this.items = [];
-
-    const board = await loadImage(theme.board);
-    const boardEl = document.createElement('img');
-    boardEl.src = theme.board;
     boardEl.className = 'board';
     boardEl.style.left = `${theme.boardX}px`;
     boardEl.style.top = `${theme.boardY}px`;
     this.stage.append(boardEl);
-    this.width = theme.width || board.naturalWidth;
-    this.height = theme.height || board.naturalHeight;
+    this.width = theme.width || boardEl.naturalWidth;
+    this.height = theme.height || boardEl.naturalHeight;
     this.stage.style.width = `${this.width}px`;
     this.stage.style.height = `${this.height}px`;
     this.container.style.setProperty('--board-ratio', `${this.width} / ${this.height}`);
 
-    const images = await Promise.all(theme.countries.map((c) => loadImage(c.file)));
-    images.forEach((img, id) => {
+    images.forEach((el, id) => {
       const c = theme.countries[id];
-      const el = document.createElement('img');
-      el.src = c.file;
       el.className = 'country';
       el.draggable = false;
       el.style.left = `${c.x}px`;
@@ -190,10 +191,10 @@ export class BoardView extends EventTarget {
 
       // Alpha mask for exact hit testing on the irregular shapes.
       const canvas = document.createElement('canvas');
-      canvas.width = img.naturalWidth;
-      canvas.height = img.naturalHeight;
+      canvas.width = el.naturalWidth;
+      canvas.height = el.naturalHeight;
       const ctx = canvas.getContext('2d', { willReadFrequently: true });
-      ctx.drawImage(img, 0, 0);
+      ctx.drawImage(el, 0, 0);
       const alpha = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
       let area = 0;
       for (let i = 3; i < alpha.length; i += 4) if (alpha[i] > 40) area++;
@@ -201,10 +202,10 @@ export class BoardView extends EventTarget {
       // Where the counter goes: themes without lettering (ours) get the best spot of
       // each shape (refined once the names are known, see #placeLabels); the others
       // keep the artist's.
-      const dist = distanceMap(alpha, img.naturalWidth, img.naturalHeight);
+      const dist = distanceMap(alpha, el.naturalWidth, el.naturalHeight);
       const spot = c.label
-        ? bestSpot(dist, img.naturalWidth, img.naturalHeight)
-        : { x: (img.naturalWidth + c.armyX) / 2, y: (img.naturalHeight + c.armyY) / 2 };
+        ? bestSpot(dist, el.naturalWidth, el.naturalHeight)
+        : { x: (el.naturalWidth + c.armyX) / 2, y: (el.naturalHeight + c.armyY) / 2 };
       army.style.left = `${c.x + spot.x}px`;
       army.style.top = `${c.y + spot.y}px`;
 
@@ -220,7 +221,7 @@ export class BoardView extends EventTarget {
         label.textContent = c.name;
       }
 
-      this.items.push({ id, el, army, label, x: c.x, y: c.y, w: img.naturalWidth, h: img.naturalHeight, alpha, area, dist,
+      this.items.push({ id, el, army, label, x: c.x, y: c.y, w: el.naturalWidth, h: el.naturalHeight, alpha, area, dist,
         deepest: { x: c.x + spot.x, y: c.y + spot.y }, marker: { x: c.x + spot.x, y: c.y + spot.y } });
     });
     this.stage.append(
@@ -271,6 +272,9 @@ export class BoardView extends EventTarget {
     this.stage.onpointerup = cancelPress;
     this.stage.onpointercancel = cancelPress;
     this.#fit();
+    if (first && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      this.stage.animate({ opacity: [0, 1] }, { duration: 250, easing: 'ease-out' });
+    }
   }
 
   /** Country names in the player's language (from the game engine). */
