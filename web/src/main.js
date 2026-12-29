@@ -1,4 +1,4 @@
-// Tenés Empanadas Graciela in the browser: home screen, P2P room and game UI.
+// DNGR (Dados y Generales), TEG in the browser: home screen, P2P room and game UI.
 
 import { TegClient, STATUS } from './engine/client.js';
 import { TegHost } from './engine/host.js';
