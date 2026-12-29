@@ -5,20 +5,23 @@
  * \p canUpdate() tells if the page may be reloaded with a new version now:
  * false during a game, or with a saved one that only this version can resume.
  */
-export async function startPwa({ canUpdate, installButton }) {
-  // Chrome's own "install" offer, kept for the button of the home screen
+export async function startPwa({ canUpdate, installButtons }) {
+  const show = (yes) => { for (const b of installButtons) b.hidden = !yes; };
+  // Chrome's own "install" offer, kept for our own buttons (home screen and ⚙ menu)
   let offer = null;
   addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
     offer = e;
-    installButton.hidden = false;
+    show(true);
   });
-  addEventListener('appinstalled', () => { installButton.hidden = true; });
-  installButton.onclick = async () => {
-    installButton.hidden = true;
-    await offer?.prompt();
-    offer = null;
-  };
+  addEventListener('appinstalled', () => show(false));
+  for (const b of installButtons) {
+    b.onclick = async () => {
+      show(false); // an offer works once; Chrome makes another if it is declined
+      await offer?.prompt();
+      offer = null;
+    };
+  }
 
   if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return;
   let updating = false;

@@ -165,7 +165,7 @@ addEventListener('offline', showOffline);
 showOffline();
 
 startPwa({
-  installButton: $('#install'),
+  installButtons: [$('#install'), $('#install-menu')],
   // only on the home screen, before creating or joining, and not over a saved
   // game: it could not be resumed with another version
   canUpdate: async () => {
