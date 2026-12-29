@@ -121,6 +121,22 @@ while (Date.now() - t0 < SECONDS * 1000) {
     count('winner dialog');
     break;
   }
+  if (await page.$eval('#mission-dialog', (d) => d.open)) {
+    await page.click('#mission-dialog button');
+    count('mission dialog');
+    await sleep(150);
+    continue;
+  }
+  // after a conquest the popup asks how many armies go, and waits for it
+  const move = await page.$('.combat.moving:not(.leaving) .combat-move.ready .won');
+  if (move || await page.$('.combat.moving:not(.leaving)')) {
+    if (move) {
+      await move.click();
+      count('move after conquest (popup)');
+    }
+    await sleep(150);
+    continue;
+  }
   if (await page.$eval('#count-dialog', (d) => d.open)) {
     const text = await page.$eval('#count-text', (e) => e.textContent);
     count(text.startsWith('Conquistaste') ? 'move after conquest' : 'regroup dialog');
