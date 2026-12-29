@@ -738,6 +738,21 @@ function setRoomSettings(settings) {
 /** The attack the popup offers before it is made: { src, dst }, or null. */
 let pendingAttack = null;
 
+/**
+ * The chance of conquering \p dst from \p src, attacking until one side cannot
+ * go on; null without the odds option, or with fog of war hiding the armies.
+ */
+function attackOdds(s, src, dst) {
+  const attackers = s.countries[src]?.armies;
+  const defenders = s.countries[dst]?.armies;
+  if (!roomSettings.odds || !(attackers > 0) || !(defenders > 0)) return null;
+  const p = conquestChance(attackers, defenders, s.quickMode ? 2 : 3);
+  return {
+    attacker: { text: chance(p), title: `Chance de conquistar ${countryName(dst)} atacando hasta el final` },
+    defender: { text: chance(1 - p), title: `Chance de que ${countryName(dst)} resista` },
+  };
+}
+
 function offerAttack(src, dst) {
   const s = client.snapshot();
   const side = (country) => {
@@ -752,19 +767,9 @@ function offerAttack(src, dst) {
   const armies = (c) => s.countries[c]?.armies ?? 1;
   const attacker = { ...side(src), dice: Math.max(1, Math.min(3, armies(src) - 1)) };
   const defender = { ...side(dst), dice: Math.max(1, Math.min(s.quickMode ? 2 : 3, armies(dst))) };
-  // the chance of conquering, attacking until one side cannot go on
-  // (not with fog of war hiding the defender's armies)
-  const known = s.countries[src]?.armies > 0 && s.countries[dst]?.armies > 0;
-  if (roomSettings.odds && known) {
-    const p = conquestChance(armies(src), armies(dst), s.quickMode ? 2 : 3);
-    attacker.odds = chance(p);
-    attacker.oddsTitle = `Chance de conquistar ${countryName(dst)} atacando hasta el final`;
-    defender.odds = chance(1 - p);
-    defender.oddsTitle = `Chance de que ${countryName(dst)} resista`;
-  }
   pendingAttack = { src, dst };
   fx.preview({
-    src, dst, attacker, defender,
+    src, dst, attacker, defender, odds: attackOdds(s, src, dst),
     onAttack: () => {
       pendingAttack = null;
       client.clickCountry(dst); // the engine attacks: the result replaces the popup
@@ -856,6 +861,8 @@ function render() {
     fx.endRepeat(won ? 'won' : lost ? 'lost' : null);
     repeatPair = null;
   }
+  // the chance of going on, once the losses of the last roll are on the board
+  if (repeatPair) fx.setOdds(attackOdds(snap, repeatPair.src, repeatPair.dst));
   // the offered attack goes away with its source (deselected, turn over)
   if (pendingAttack && (snap.attack.src !== pendingAttack.src || !attacking(s) || !myTurn)) {
     pendingAttack = null;

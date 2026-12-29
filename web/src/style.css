@@ -349,8 +349,8 @@ button.danger:hover:not(:disabled) { border-color: var(--danger); }
 .combat-row .who { white-space: nowrap; }
 .combat-row .who, .combat-row .dice-faces { min-width: 0; }
 .combat { grid-template-columns: auto 84px 26px; }
-/* with the odds option the last column fits ">0.99", before and after the dice alike */
-.combat.with-odds { grid-template-columns: auto 84px 42px; }
+/* with the odds option, one more column that fits ">0.99", before and after the dice alike */
+.combat.with-odds { grid-template-columns: auto 84px 26px 42px; }
 .combat-row .odds { text-align: left; font-weight: 700; font-size: .8rem; color: var(--muted); }
 .die.blank { background: transparent; box-shadow: none; opacity: .45; }
 .stage .country.target { filter: drop-shadow(0 0 3px #0040ff) brightness(1.15); z-index: 1; } /* the attack the popup offers */

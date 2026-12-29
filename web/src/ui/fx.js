@@ -218,18 +218,20 @@ export class BoardFx {
       else attLost++; // ties go to the defender
     }
 
+    const withOdds = this.withOdds && onRepeat; // the chance of going on: only for my attacks
     const row = (side, values, lost, cls) => {
       const dice = values.map((v) => dieHTML(v, cls)).join('');
       return `<div class="combat-row">
         <span class="who" style="--c:${side.color}">${side.country}</span>
         <span class="dice-faces">${dice}</span>
         <span class="lost${lost ? '' : ' none'}">${lost ? `−${lost}` : '✓'}</span>
+        ${withOdds ? '<span class="odds"></span>' : ''}
       </div>`;
     };
 
     this.popup?.remove();
     const el = document.createElement('div');
-    el.className = `combat${this.withOdds ? ' with-odds' : ''}`;
+    el.className = `combat${withOdds ? ' with-odds' : ''}`;
     el.dataset.src = src;
     el.dataset.dst = dst;
     el.innerHTML = row(attacker, att, attLost, 'atk') + row(defender, def, defLost, 'def');
@@ -256,7 +258,7 @@ export class BoardFx {
    * with blank dice (as many as each will roll) and an "Atacar" button.
    * Stays until an attack replaces it or closeCombat().
    */
-  preview({ src, dst, attacker, defender, onAttack }) {
+  preview({ src, dst, attacker, defender, odds, onAttack }) {
     const a = this.anchor(src);
     const b = this.anchor(dst);
     if (!a || !b) return;
@@ -264,7 +266,8 @@ export class BoardFx {
     const row = (side, cls) => `<div class="combat-row">
         <span class="who" style="--c:${side.color}">${side.country}</span>
         <span class="dice-faces">${`<span class="die blank ${cls}"></span>`.repeat(side.dice)}</span>
-        <span class="odds"${side.oddsTitle ? ` title="${side.oddsTitle}"` : ''}>${side.odds ?? ''}</span>
+        <span class="lost"></span>
+        ${this.withOdds ? '<span class="odds"></span>' : ''}
       </div>`;
     this.popup?.remove();
     clearTimeout(this.popupTimer);
@@ -281,6 +284,17 @@ export class BoardFx {
     el.style.left = `${spot.x}px`;
     el.style.top = `${spot.y}px`;
     this.popup = el;
+    this.setOdds(odds);
+  }
+
+  /** Each side's chance in the open popup ({ attacker, defender }: text and title), or null for none. */
+  setOdds(odds) {
+    const cells = this.popup?.querySelectorAll('.odds') ?? [];
+    [odds?.attacker, odds?.defender].forEach((side, i) => {
+      if (!cells[i]) return;
+      cells[i].textContent = side?.text ?? '';
+      cells[i].title = side?.title ?? '';
+    });
   }
 
   /**
@@ -331,6 +345,7 @@ export class BoardFx {
     const conquered = outcome === 'won';
     const el = this.popup;
     if (!el || el.classList.contains('moving')) return;
+    this.setOdds(null);
     const btn = el.querySelector('.combat-repeat');
     if (btn) {
       // how it ended, on the button, which closes the popup
@@ -362,6 +377,7 @@ export class BoardFx {
     const el = this.popup;
     if (!el) return false;
     el.classList.add('moving');
+    this.setOdds(null);
     clearTimeout(this.popupTimer);
     el.querySelector('.combat-repeat, .combat-move')?.remove();
     let value = initial;
