@@ -189,6 +189,10 @@ label.inline { display: flex; gap: .4rem; align-items: center; margin: .3rem 0; 
   font: bold 11px/16px system-ui, sans-serif; text-align: center;
   pointer-events: none;
 }
+/* centred by the digits themselves, not by the line, which each font fills its own way */
+@supports (text-box: trim-both cap alphabetic) {
+  .army { align-content: center; line-height: 1; text-box: trim-both cap alphabetic; }
+}
 .army:empty { min-width: 10px; height: 10px; }
 .army.placed { outline: 2px solid #fff; }
 
@@ -200,10 +204,6 @@ label.inline { display: flex; gap: .4rem; align-items: center; margin: .3rem 0; 
 .players.in-game .dot {
   width: 18px; height: 18px; margin-top: 0; display: grid; place-items: center;
   font: 700 10px/1 system-ui, sans-serif; color: #fff; text-shadow: 0 0 2px #000a;
-/* centred by the digits themselves, not by the line, which each font fills its own way */
-@supports (text-box: trim-both cap alphabetic) {
-  .army { align-content: center; line-height: 1; text-box: trim-both cap alphabetic; }
-}
 }
 .players.in-game { --dot: 18px; }
 .players.in-game li { grid-template-columns: 18px 1fr; }
