@@ -67,16 +67,16 @@ const name = letter(38, -5, '#a9d8f2', '#74acd0', INK, 'D') + letter(187, 3, '#f
 
 const svg = (size, { rounded, scale, one, named }) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="${size}" height="${size}">
   ${rounded === null ? '' : `<rect width="512" height="512" rx="${rounded ? 96 : 0}" fill="#3b6f86"/>`}
-  <g transform="translate(256 256) scale(${scale}) translate(-262 ${named ? -356 : -279})">${named ? name : ''}${one ? `<g transform="translate(262 379) scale(1.3)">${bismarck}</g>` : generals}</g></svg>`;
+  <g transform="translate(256 256) scale(${scale}) translate(-262 ${named ? -356 : -279})">${named ? name : ''}${one ? `<g transform="translate(262 391) scale(1.3)">${bismarck}</g>` : generals}</g></svg>`;
 
 const browser = await puppeteer.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', headless: true });
 const page = await browser.newPage();
 for (const [name, size, opts] of [
-  ['icon-192', 192, { rounded: true, scale: 0.74 }],
-  ['icon-512', 512, { rounded: true, scale: 0.74 }],
+  ['icon-192', 192, { rounded: true, scale: 0.82, one: true }],
+  ['icon-512', 512, { rounded: true, scale: 0.82, one: true }],
   // the system crops these: full background, the drawing inside the safe circle
-  ['maskable-512', 512, { rounded: false, scale: 0.61 }],
-  ['apple-touch-icon', 180, { rounded: false, scale: 0.74 }],
+  ['maskable-512', 512, { rounded: false, scale: 0.72, one: true }],
+  ['apple-touch-icon', 180, { rounded: false, scale: 0.82, one: true }],
   // without background: the tab of the browser (tiny: one general) and the home screen
   ['favicon', 64, { rounded: null, scale: 1, one: true }],
   // (with the name, and without the empty bands above and below)
