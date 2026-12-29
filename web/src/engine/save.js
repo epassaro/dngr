@@ -69,6 +69,17 @@ export async function loadGame(room) {
   }
 }
 
+/** The saved game of any room, without its memory (to offer it), or null. */
+export async function lastGame() {
+  try {
+    const saved = await run('readonly', (store) => store.get(KEY));
+    return saved ? { ...saved, memory: null } : null;
+  } catch (e) {
+    console.warn('could not read the saved game', e);
+    return null;
+  }
+}
+
 /** Forget the saved game (it ended). */
 export async function deleteGame() {
   next = null;

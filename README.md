@@ -24,7 +24,8 @@ https://yetem.com/wp-content/uploads/2017/06/TEG.pdf
 - **Probabilidades** (opción de la sala, desactivada por defecto): antes de
   atacar, la chance exacta de conquistar el país.
 - **Partida guardada**: si el anfitrión recarga la página, "Reabrir sala" la
-  retoma desde el comienzo de la fase en curso.
+  retoma desde el comienzo de la fase en curso; si cerró la pestaña o la app,
+  "Continuar partida" en el inicio.
 - **App instalable** (PWA): desde Chrome, "📲 Instalar la app"; contra robots se
   juega sin conexión.
 - **Observadores**: entrar a mirar una partida, también si ya empezó.
@@ -126,8 +127,8 @@ Netlify, etc. No hace falta backend. Cada push a `master` lo compila, corre
 ## Limitaciones conocidas
 
 - La partida corre en la pestaña del anfitrión: si la cierra y no vuelve, la
-  partida termina. Si recarga, "Reabrir sala" la retoma, pero solo con la
-  misma versión del juego (se guarda la memoria del servidor wasm).
+  partida termina. Se puede retomar en ese mismo navegador, pero solo si no
+  cambió el motor (se guarda la memoria del servidor wasm).
 - Algunas redes muy restrictivas (CGNAT, firewalls corporativos) no permiten
   conexiones WebRTC directas sin un servidor TURN.
 - Los puntajes históricos no se guardan entre partidas.

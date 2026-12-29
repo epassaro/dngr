@@ -7,7 +7,7 @@ import { chance, conquestChance } from './engine/odds.js';
 import { Attention, Banner, BoardFx, dieHTML, Sound, Toasts } from './ui/fx.js';
 import { startEditor } from './ui/editor.js';
 import { BoardView, loadTheme, PLAYER_COLORS } from './ui/map.js';
-import { saveGame, loadGame, deleteGame } from './engine/save.js';
+import { saveGame, loadGame, lastGame, deleteGame } from './engine/save.js';
 import { startPwa } from './pwa.js';
 
 const $ = (sel) => document.querySelector(sel);
@@ -120,8 +120,38 @@ if (isHost) {
   });
 }
 
-/** A saved game this build can resume (the server's memory depends on the build). */
-const resumable = (saved) => Boolean(saved && saved.build === __BUILD__);
+/** A saved game this version can resume (it is the memory of the server module). */
+const resumable = (saved) => Boolean(saved && saved.server === __SERVER__);
+
+// The tab or the app was closed in the middle of a game this browser hosted
+// (Android closes apps in the background): offer it on the home screen, also
+// when the link of its room is opened. Not while another tab is hosting it.
+async function offerSaved() {
+  if (isHost) return; // reloaded: "Reabrir sala" does it
+  const saved = await lastGame();
+  if (!resumable(saved) || (roomId && saved.room !== roomId) || await isHosted(saved.room)) return;
+  const minutes = Math.round((Date.now() - saved.savedAt) / 60000);
+  const [n, unit] = minutes < 60 ? [minutes, 'minute'] : minutes < 1440 ? [Math.round(minutes / 60), 'hour'] : [Math.round(minutes / 1440), 'day'];
+  const when = new Intl.RelativeTimeFormat(LANG, { numeric: 'auto' }).format(-n, unit);
+  const rivals = new Intl.ListFormat(LANG).format(saved.rivals ?? []);
+  $('#resume-note').textContent = `Ronda ${saved.round}${rivals ? `, con ${rivals}` : ''} (${minutes < 1 ? 'recién' : when}). Sigue desde el comienzo del turno en curso.`;
+  $('#home-resume').hidden = false;
+  $('#create').classList.remove('primary');
+  $('#join').classList.remove('primary');
+  $('#create-note').textContent = 'Si empezás otra partida, la guardada se pierde.';
+  $('#resume').onclick = async () => {
+    $('#resume').disabled = true;
+    sessionStorage.setItem(`teg-host:${saved.room}`, '1');
+    history.replaceState(null, '', `#sala=${saved.room}`);
+    try {
+      await startAsHost(saved.room, saved.hostName, { resume: true });
+    } catch (e) {
+      console.error(e);
+      homeError(`No se pudo continuar la partida: ${e.message}`);
+    }
+  };
+}
+offerSaved();
 
 // Without a connection: the robots run here, but nobody can be reached.
 function showOffline() {
@@ -140,7 +170,7 @@ startPwa({
   // game: it could not be resumed with another version
   canUpdate: async () => {
     if (isHost && resumable(await loadGame(roomId))) return false;
-    if ($('#home').hidden || $('#create').disabled || $('#join').disabled) return false;
+    if ($('#home').hidden || $('#create').disabled || $('#join').disabled || $('#resume').disabled) return false;
     localStorage.setItem('teg-name', $('#name').value.trim()); // kept over the reload
     return true;
   },
@@ -148,12 +178,30 @@ startPwa({
 
 // ------------------------------------------------------------- networking --
 
-async function startAsHost(id, name) {
+// One tab hosts a room: it holds a lock, which the browser frees when the tab
+// goes away, however it does.
+const hostLock = (id) => `teg-host:${id}`;
+const isHosted = async (id) => Boolean((await navigator.locks?.query())?.held.some((l) => l.name === hostLock(id)));
+let heldRoom = null;
+async function holdRoom(id) {
+  if (!navigator.locks || heldRoom === id) return;
+  const got = await new Promise((resolve) => {
+    navigator.locks.request(hostLock(id), { ifAvailable: true }, (lock) => {
+      resolve(Boolean(lock));
+      return lock ? new Promise(() => {}) : undefined; // held while the page lives
+    });
+  });
+  if (!got) throw new Error('ya está abierta en otra pestaña.');
+  heldRoom = id;
+}
+
+async function startAsHost(id, name, { resume: resuming = isHost } = {}) {
+  await holdRoom(id);
   const [createTegServer, createTegRobot, createTegClient] = await Promise.all(
     ['teg-server', 'teg-robot', 'teg-client'].map(wasm),
   );
   // A reloaded host resumes its saved game, if there is one.
-  const saved = isHost ? await loadGame(id) : null;
+  const saved = resuming ? await loadGame(id) : null;
   const resume = resumable(saved) ? saved : null;
   if (resume) name = resume.hostName;
   let client = null;
@@ -169,7 +217,15 @@ async function startAsHost(id, name) {
       }
       const s = client?.snapshot();
       const me = s?.players.find((p) => p.numjug === s.numjug);
-      saveGame(id, { ...save, build: __BUILD__, hostName: me?.name ?? name, odds: roomSettings.odds });
+      saveGame(id, {
+        ...save,
+        server: __SERVER__,
+        hostName: me?.name ?? name,
+        odds: roomSettings.odds,
+        // told when it is offered on the home screen
+        round: s?.roundNumber ?? 1,
+        rivals: s?.players.filter((p) => p.numjug !== s.numjug).map((p) => p.name) ?? [],
+      });
     },
   };
   const factories = { createTegServer, createTegRobot };

@@ -109,7 +109,7 @@ label.inline { display: flex; gap: .4rem; align-items: center; margin: .3rem 0; 
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 1.5rem; }
 .home-card { width: min(420px, 92vw); text-align: center; }
 .home-card label { text-align: left; }
-.home-card button.primary { width: 100%; padding: .7rem; font-size: 1.05rem; }
+.home-card :is(button.primary, #create, #join) { width: 100%; padding: .7rem; font-size: 1.05rem; }
 
 /* Game layout */
 #game { display: flex; flex-direction: column; }

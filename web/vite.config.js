@@ -18,6 +18,16 @@ function build() {
 
 const here = import.meta.dirname;
 
+// A saved game is the memory of the server module: only the very same module
+// can resume it. Changes to the page alone do not matter.
+function serverId() {
+  try {
+    return createHash('sha256').update(readFileSync(join(here, 'public', 'wasm', 'teg-server.wasm'))).digest('hex').slice(0, 12);
+  } catch {
+    return 'desconocido';
+  }
+}
+
 /** The service worker of the installable app, with the list of every file of the build. */
 function pwa() {
   let out;
@@ -46,5 +56,5 @@ export default defineConfig({
   // 'assets/' holds the original TEG artwork copied from public/
   build: { target: 'es2022', assetsDir: 'static' },
   server: { host: true },
-  define: { __BUILD__: JSON.stringify(build()) },
+  define: { __BUILD__: JSON.stringify(build()), __SERVER__: JSON.stringify(serverId()) },
 });

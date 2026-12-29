@@ -40,9 +40,15 @@ const check = (name, ok, detail = '') => {
 
 let server = await serve();
 const browser = await puppeteer.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', headless: true });
-const page = await browser.newPage();
-await page.setViewport({ width: 412, height: 860, isMobile: true, hasTouch: true });
-page.on('pageerror', (e) => { console.log(`[pageerror] ${e.message}`); failed++; });
+let offline = false;
+async function open() {
+  const p = await browser.newPage();
+  await p.setViewport({ width: 412, height: 860, isMobile: true, hasTouch: true });
+  p.on('pageerror', (e) => { console.log(`[pageerror] ${e.message}`); failed++; });
+  if (offline) await p.setOfflineMode(true);
+  return p;
+}
+let page = await open();
 const files = () => page.evaluate(async () => (await caches.keys()).filter((k) => k.startsWith('teg-files-')));
 const text = (sel) => page.$eval(sel, (e) => e.textContent.trim()).catch(() => '');
 
@@ -55,6 +61,7 @@ const first = await files();
 
 server.closeAllConnections();
 await new Promise((r) => { server.close(r); });
+offline = true;
 await page.setOfflineMode(true);
 await page.reload({ waitUntil: 'load' });
 check('opens without a connection', /Empanadas/.test(await text('h1')));
@@ -81,6 +88,25 @@ await sleep(4000);
 const armies = await page.$$eval('.army', (els) => els.filter((e) => e.textContent).length);
 check('plays against robots', armies === 50 && /ronda/i.test(await text('#phase')), `${await text('#phase')}; ${armies} countries`);
 if (SHOTS) await page.screenshot({ path: `${SHOTS}/offline-game.png` });
+
+// Android closes the app in the middle of the game: offered when it is opened again
+const board = (p) => p.evaluate(() => [...document.querySelectorAll('#players .pname')].map((e) => e.textContent).sort().join() + ' '
+  + [...document.querySelectorAll('.army')].map((e) => e.style.backgroundColor).join());
+const before = await board(page);
+const other = await open();
+await other.goto(BASE, { waitUntil: 'load' });
+await sleep(800);
+check('not offered while another tab plays it', await other.$eval('#home-resume', (e) => e.hidden));
+await page.close();
+page = other;
+await page.reload({ waitUntil: 'load' });
+await page.waitForSelector('#resume', { visible: true, timeout: 5000 }).catch(() => {});
+check('offers the game after closing the app', await page.$eval('#home-resume', (e) => !e.hidden), await text('#resume-note'));
+if (SHOTS) await page.screenshot({ path: `${SHOTS}/resume.png` });
+await page.click('#resume');
+await sleep(4000);
+const after = await board(page);
+check('goes on with the same players and countries', before === after && /ronda/i.test(await text('#phase')), await text('#phase'));
 
 // a new version, while playing
 writeFileSync(join(dir, 'sw.js'), readFileSync(join(dir, 'sw.js'), 'utf8').replace(/VERSION = '[^']*'/, "VERSION = 'new'"));
