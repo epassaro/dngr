@@ -5,6 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Tenés Empanadas Graciela</title>
   <link rel="icon" href="assets/pix/teg_icono.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="theme-color" content="#f3efe6" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#1b1a18" media="(prefers-color-scheme: dark)">
   <link rel="stylesheet" href="src/style.css">
   <script>
     // light or dark mode chosen by the player, before the first paint (otherwise: the system's)
@@ -28,7 +32,9 @@
         <button id="join" class="primary">Unirme a la partida</button>
         <label class="inline"><input type="checkbox" id="observer"> Entrar como observador</label>
       </div>
+      <p id="home-offline" class="muted small" hidden></p>
       <p id="home-error" class="error" hidden></p>
+      <p><button id="install" hidden>📲 Instalar la app</button></p>
       <p class="small"><button class="link" id="about-home">Acerca de este proyecto</button></p>
     </div>
   </section>

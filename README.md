@@ -25,6 +25,8 @@ https://yetem.com/wp-content/uploads/2017/06/TEG.pdf
   atacar, la chance exacta de conquistar el país.
 - **Partida guardada**: si el anfitrión recarga la página, "Reabrir sala" la
   retoma desde el comienzo de la fase en curso.
+- **App instalable** (PWA): desde Chrome, "📲 Instalar la app"; contra robots se
+  juega sin conexión.
 - **Observadores**: entrar a mirar una partida, también si ya empezó.
 - **Niebla de guerra** con los dados de los países ocultos (no se mostraban).
 - Los 2 ejércitos de una tarjeta de un país propio se reclaman al final de
@@ -61,6 +63,8 @@ Entre los módulos viaja el mismo protocolo de texto de siempre (`teg/protocol.t
 | `web/test/smoke.mjs` | Prueba de punta a punta en Node: servidor + 3 robots + un jugador automatizado |
 | `web/test/e2e.mjs` | Partida completa en Chrome con clics reales contra robots |
 | `web/test/e2e-join.mjs` | Observadores, entrar tarde, volver a entrar, rendirse |
+| `web/test/offline.mjs` | App instalada: abrir y jugar contra robots sin conexión |
+| `web/src/sw.js`, `web/src/pwa.js` | App instalable: archivos guardados en el navegador y versiones nuevas |
 | `web/test/simulate.mjs` | Partidas enteras entre robots en Node, para comparar reglas |
 
 ### Cambios al código de TEG
@@ -108,6 +112,7 @@ npm run build           # sitio estático en web/dist/
 # o CHROME=/ruta/al/chrome)
 npm run test:e2e        # FOG=1 niebla de guerra, QUICK=1 modo rápido
 npm run test:join
+npm run test:offline    # compila y prueba sin conexión (no necesita `npm run dev`)
 node test/simulate.mjs <semilla> <0|1>   # robots contra robots; 1 = modo rápido
 ```
 

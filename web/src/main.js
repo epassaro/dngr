@@ -8,6 +8,7 @@ import { Attention, Banner, BoardFx, dieHTML, Sound, Toasts } from './ui/fx.js';
 import { startEditor } from './ui/editor.js';
 import { BoardView, loadTheme, PLAYER_COLORS } from './ui/map.js';
 import { saveGame, loadGame, deleteGame } from './engine/save.js';
+import { startPwa } from './pwa.js';
 
 const $ = (sel) => document.querySelector(sel);
 // Built modules and artwork live in public/, next to index.html.
@@ -121,6 +122,29 @@ if (isHost) {
 
 /** A saved game this build can resume (the server's memory depends on the build). */
 const resumable = (saved) => Boolean(saved && saved.build === __BUILD__);
+
+// Without a connection: the robots run here, but nobody can be reached.
+function showOffline() {
+  $('#home-offline').hidden = navigator.onLine;
+  $('#home-offline').textContent = roomId && !isHost
+    ? '📴 Sin conexión: para unirte a esta partida necesitás internet.'
+    : '📴 Sin conexión: podés jugar contra robots.';
+}
+addEventListener('online', showOffline);
+addEventListener('offline', showOffline);
+showOffline();
+
+startPwa({
+  installButton: $('#install'),
+  // only on the home screen, before creating or joining, and not over a saved
+  // game: it could not be resumed with another version
+  canUpdate: async () => {
+    if (isHost && resumable(await loadGame(roomId))) return false;
+    if ($('#home').hidden || $('#create').disabled || $('#join').disabled) return false;
+    localStorage.setItem('teg-name', $('#name').value.trim()); // kept over the reload
+    return true;
+  },
+});
 
 // ------------------------------------------------------------- networking --
 

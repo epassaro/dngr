@@ -14,7 +14,8 @@
     "preview": "vite preview",
     "test": "node test/smoke.mjs",
     "test:e2e": "node test/e2e.mjs http://localhost:5173/",
-    "test:join": "node test/e2e-join.mjs http://localhost:5173/"
+    "test:join": "node test/e2e-join.mjs http://localhost:5173/",
+    "test:offline": "npm run build && node test/offline.mjs"
   },
   "dependencies": {
     "trystero": "^0.27.0"

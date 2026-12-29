@@ -1,4 +1,7 @@
 import { execSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join, relative, sep } from 'node:path';
 import { defineConfig } from 'vite';
 
 // Version shown in "Acerca de": the git commit, marked when there are
@@ -13,7 +16,31 @@ function build() {
   }
 }
 
+const here = import.meta.dirname;
+
+/** The service worker of the installable app, with the list of every file of the build. */
+function pwa() {
+  let out;
+  return {
+    name: 'teg-pwa',
+    apply: 'build',
+    configResolved(config) { out = join(config.root, config.build.outDir); },
+    closeBundle() {
+      const files = readdirSync(out, { recursive: true, withFileTypes: true })
+        .filter((f) => f.isFile() && f.name !== 'sw.js')
+        .map((f) => relative(out, join(f.parentPath, f.name)).split(sep).join('/')).sort();
+      const hash = createHash('sha256');
+      for (const f of files) hash.update(f).update(readFileSync(join(out, f)));
+      const list = files.map((f) => (f === 'index.html' ? './' : f));
+      writeFileSync(join(out, 'sw.js'), readFileSync(join(here, 'src', 'sw.js'), 'utf8')
+        .replace('__VERSION__', hash.digest('hex').slice(0, 12))
+        .replace('__FILES__', JSON.stringify(list)));
+    },
+  };
+}
+
 export default defineConfig({
+  plugins: [pwa()],
   // relative paths so the build works from any folder (e.g. GitHub Pages)
   base: './',
   // 'assets/' holds the original TEG artwork copied from public/
