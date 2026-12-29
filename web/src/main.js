@@ -528,7 +528,7 @@ const playerByNum = (n) => snap?.players.find((p) => p.numjug === n);
 const nameOf = (n) => playerByNum(n)?.name ?? `jugador ${n}`;
 
 // Events after which the player list (totals, robots) may be stale.
-const STATUS_EVENTS = new Set(['enabled', 'start', 'turn', 'lost', 'surrender', 'winner', 'card', 'exchange', 'placeArmies']);
+const STATUS_EVENTS = new Set(['enabled', 'country', 'start', 'turn', 'lost', 'surrender', 'winner', 'card', 'exchange', 'placeArmies']);
 let statusTimer = null;
 function refreshStatusSoon() {
   if (statusTimer) return;
