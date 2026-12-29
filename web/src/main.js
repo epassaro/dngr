@@ -4,6 +4,7 @@ import { TegClient, STATUS } from './engine/client.js';
 import { TegHost } from './engine/host.js';
 import { hostRoom, joinGame, newRoomId } from './net/room.js';
 import { chance, conquestChance } from './engine/odds.js';
+import { victory } from './engine/victory.js';
 import { Attention, Banner, BoardFx, dieHTML, Sound, Toasts } from './ui/fx.js';
 import { startEditor } from './ui/editor.js';
 import { BoardView, loadTheme, PLAYER_COLORS } from './ui/map.js';
@@ -675,12 +676,16 @@ function onGui(e) {
       break;
     case 'winner': {
       const s = client.snapshot();
+      const mine = a.numjug === s.numjug;
       winnerNum = a.numjug;
+      const how = victory(s, a.numjug, isOut);
       finalBoard = s;
-      $('#winner-title').textContent = a.numjug === s.numjug ? '¡Ganaste!' : `Ganó ${nameOf(a.numjug)}`;
-      $('#winner-text').textContent = s.withSecretMission
-        ? `Misión cumplida: ${client.missionText(a.mission)}.`
-        : 'Conquistó el mundo.';
+      $('#winner-title').textContent = mine ? '¡Ganaste!' : `Ganó ${nameOf(a.numjug)}`;
+      $('#winner-text').textContent = {
+        world: mine ? 'Conquistaste el mundo.' : 'Conquistó el mundo.',
+        last: mine ? 'No quedó nadie más en la partida.' : 'No quedó ningún rival en la partida.',
+        mission: `Misión cumplida: ${client.missionText(a.mission)}.`,
+      }[how];
       log(a.numjug === s.numjug ? '¡Ganaste la partida!' : `${nameOf(a.numjug)} ganó la partida.`, 'system');
       $('#winner-dialog').showModal();
       $('#winner-dialog').addEventListener('close', scheduleRender, { once: true });
