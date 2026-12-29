@@ -64,7 +64,7 @@ await new Promise((r) => { server.close(r); });
 offline = true;
 await page.setOfflineMode(true);
 await page.reload({ waitUntil: 'load' });
-check('opens without a connection', /DNGR/.test(await text('h1')));
+check('opens without a connection', /Dados y Generales/.test(await text('h1')));
 // the browser's own signal, which the emulated cut does not give after a load
 if (await page.evaluate(() => navigator.onLine)) {
   console.log('      (navigator.onLine still true: sending the offline event by hand)');

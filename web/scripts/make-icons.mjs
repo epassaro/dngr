@@ -59,9 +59,15 @@ const generals = `
   <g transform="translate(432 352) rotate(13) scale(.8)">${napoleon}</g>
   <g transform="translate(262 358) scale(.94)">${bismarck}</g>`;
 
-const svg = (size, { rounded, scale, one }) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="${size}" height="${size}">
+// The name, a die for each letter in the colours of the generals (font: Noto Sans)
+const letter = (x, angle, fill, shade, color, ch) => `<g transform="translate(${x} 536) rotate(${angle}) scale(.68)">
+  ${die(fill, shade, INK, [])}<text y="55" text-anchor="middle" font-family="Noto Sans" font-weight="900" font-size="152" fill="${color}">${ch}</text></g>`;
+const name = letter(38, -5, '#a9d8f2', '#74acd0', INK, 'D') + letter(187, 3, '#fbf3e2', '#d9c9a8', INK, 'N')
+  + letter(337, -3, GOLD, '#b9852a', INK, 'G') + letter(486, 5, '#c8432f', '#96301f', '#fff', 'R');
+
+const svg = (size, { rounded, scale, one, named }) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="${size}" height="${size}">
   ${rounded === null ? '' : `<rect width="512" height="512" rx="${rounded ? 96 : 0}" fill="#3b6f86"/>`}
-  <g transform="translate(256 256) scale(${scale}) translate(-262 -279)">${one ? `<g transform="translate(262 379) scale(1.3)">${bismarck}</g>` : generals}</g></svg>`;
+  <g transform="translate(256 256) scale(${scale}) translate(-262 ${named ? -356 : -279})">${named ? name : ''}${one ? `<g transform="translate(262 379) scale(1.3)">${bismarck}</g>` : generals}</g></svg>`;
 
 const browser = await puppeteer.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', headless: true });
 const page = await browser.newPage();
@@ -73,8 +79,8 @@ for (const [name, size, opts] of [
   ['apple-touch-icon', 180, { rounded: false, scale: 0.74 }],
   // without background: the tab of the browser (tiny: one general) and the home screen
   ['favicon', 64, { rounded: null, scale: 1, one: true }],
-  // (wide: without the empty bands above and below)
-  ['logo', 512, { rounded: null, scale: 0.82, clip: { x: 0, y: 96, width: 512, height: 320 } }],
+  // (with the name, and without the empty bands above and below)
+  ['logo', 512, { rounded: null, scale: 0.82, named: true, clip: { x: 0, y: 32, width: 512, height: 448 } }],
 ]) {
   await page.setViewport({ width: size, height: size });
   await page.setContent(`<style>*{margin:0}html{background:transparent}svg{display:block}</style>${svg(size, opts)}`);

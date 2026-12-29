@@ -1,4 +1,4 @@
-<img src="web/public/icons/logo.png" alt="" width="240">
+<img src="web/public/icons/logo.png" alt="DNGR" width="240">
 
 # DNGR: Dados y Generales
 
