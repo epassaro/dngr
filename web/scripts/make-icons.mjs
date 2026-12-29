@@ -10,7 +10,7 @@ import puppeteer from 'puppeteer-core';
 const out = process.argv[2] ?? join(dirname(fileURLToPath(import.meta.url)), '..', 'public', 'icons');
 mkdirSync(out, { recursive: true });
 
-// Two dice that are generals. Each is drawn around its own centre: the die
+// Three dice that are generals. Each is drawn around its own centre: the die
 // goes from -100 to 100 and the hat sits on its top edge (y = -100).
 const INK = '#1d1a18';
 const GOLD = '#e9b440';
@@ -37,29 +37,47 @@ const bicorne = `
   <path d="M44 -148L34 -102" stroke="${GOLD}" stroke-width="9" stroke-linecap="round"/>
   <circle cx="44" cy="-146" r="25" fill="#d8323c" stroke="${INK}" stroke-width="6"/><circle cx="44" cy="-146" r="15.5" fill="#fff"/><circle cx="44" cy="-146" r="8" fill="#2c57c4"/>`;
 
+// Peron: the peaked cap of the Argentine army, combed hair and the wide smile
+const cap = `
+  <path d="M-97 -40V-92H-72V-58Q-76 -44 -97 -40ZM97 -40V-92H72V-58Q76 -44 97 -40Z" fill="${INK}"/>
+  <path d="M-92 -118C-150 -140 -138 -186 -84 -196Q0 -222 84 -196C138 -186 150 -140 92 -118Z" fill="#8a7a4d" stroke="${INK}" stroke-width="9" stroke-linejoin="round"/>
+  <path d="M-108 -166C-96 -180 -70 -186 -46 -190" fill="none" stroke="#b3a26f" stroke-width="9" stroke-linecap="round"/>
+  <path d="M-94 -126Q0 -146 94 -126V-88Q0 -106 -94 -88Z" fill="#b3282d" stroke="${INK}" stroke-width="8" stroke-linejoin="round"/>
+  <path d="M-98 -92Q0 -112 98 -92C92 -64 50 -54 0 -54S-92 -64 -98 -92Z" fill="#26211f" stroke="${INK}" stroke-width="8" stroke-linejoin="round"/>
+  <path d="M-92 -97Q0 -117 92 -97" fill="none" stroke="${GOLD}" stroke-width="9" stroke-linecap="round"/>
+  <circle cx="0" cy="-158" r="27" fill="#6db7e8" stroke="${INK}" stroke-width="6"/><circle cx="0" cy="-158" r="17" fill="#fff"/><circle cx="0" cy="-158" r="9" fill="${GOLD}"/>`;
+const line = (d, w = 9) => `<path d="${d}" fill="none" stroke="${INK}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+const teeth = (d) => `<path d="${d}" fill="#fff" stroke="${INK}" stroke-width="8" stroke-linejoin="round"/>`;
+// eyes closed by the smile, cheeks, upper teeth
+const smile = line('M-64 4Q-44 -22 -24 4', 11) + line('M24 4Q44 -22 64 4', 11) + line('M-68 -30Q-46 -44 -24 -34', 9) + line('M24 -34Q46 -44 68 -30', 9)
+    + teeth('M-54 30Q0 42 54 30Q46 70 0 72Q-46 70 -54 30Z') + line('M-68 22Q-64 32 -54 32', 7) + line('M68 22Q64 32 54 32', 7);
+const peron = `${die('#a9d8f2', '#74acd0', INK, [])}${smile}${cap}`;
 const bismarck = `${die('#fbf3e2', '#d9c9a8', INK, [[-46, -22], [46, -22]])}${moustache}${pickelhaube}`;
+const napoleon = `${die('#c8432f', '#96301f', '#fff', [[-46, -36], [46, -36], [0, 12], [-46, 58], [46, 58]])}${bicorne}`;
 const generals = `
-  <g transform="translate(360 330) rotate(7) scale(.98)">${die('#c8432f', '#96301f', '#fff', [[-46, -36], [46, -36], [0, 12], [-46, 58], [46, 58]])}${bicorne}</g>
-  <g transform="translate(152 346) rotate(-6)">${bismarck}</g>`;
+  <g transform="translate(92 352) rotate(-13) scale(.8)">${peron}</g>
+  <g transform="translate(432 352) rotate(13) scale(.8)">${napoleon}</g>
+  <g transform="translate(262 358) scale(.94)">${bismarck}</g>`;
 
 const svg = (size, { rounded, scale, one }) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="${size}" height="${size}">
   ${rounded === null ? '' : `<rect width="512" height="512" rx="${rounded ? 96 : 0}" fill="#3b6f86"/>`}
-  <g transform="translate(256 256) scale(${scale}) translate(-274 -260)">${one ? `<g transform="translate(274 360) scale(1.3)">${bismarck}</g>` : generals}</g></svg>`;
+  <g transform="translate(256 256) scale(${scale}) translate(-262 -279)">${one ? `<g transform="translate(262 379) scale(1.3)">${bismarck}</g>` : generals}</g></svg>`;
 
 const browser = await puppeteer.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', headless: true });
 const page = await browser.newPage();
 for (const [name, size, opts] of [
-  ['icon-192', 192, { rounded: true, scale: 0.88 }],
-  ['icon-512', 512, { rounded: true, scale: 0.88 }],
+  ['icon-192', 192, { rounded: true, scale: 0.74 }],
+  ['icon-512', 512, { rounded: true, scale: 0.74 }],
   // the system crops these: full background, the drawing inside the safe circle
-  ['maskable-512', 512, { rounded: false, scale: 0.82 }],
-  ['apple-touch-icon', 180, { rounded: false, scale: 0.88 }],
+  ['maskable-512', 512, { rounded: false, scale: 0.61 }],
+  ['apple-touch-icon', 180, { rounded: false, scale: 0.74 }],
   // without background: the tab of the browser (tiny: one general) and the home screen
   ['favicon', 64, { rounded: null, scale: 1, one: true }],
-  ['logo', 256, { rounded: null, scale: 1 }],
+  // (wide: without the empty bands above and below)
+  ['logo', 512, { rounded: null, scale: 0.82, clip: { x: 0, y: 96, width: 512, height: 320 } }],
 ]) {
   await page.setViewport({ width: size, height: size });
   await page.setContent(`<style>*{margin:0}html{background:transparent}svg{display:block}</style>${svg(size, opts)}`);
-  await page.screenshot({ path: join(out, `${name}.png`), omitBackground: true });
+  await page.screenshot({ path: join(out, `${name}.png`), omitBackground: true, clip: opts.clip });
 }
 await browser.close();
