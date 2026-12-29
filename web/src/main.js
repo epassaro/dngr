@@ -868,6 +868,9 @@ function render() {
   }
   // the chance of going on, once the losses of the last roll are on the board
   if (repeatPair) fx.setOdds(attackOdds(snap, repeatPair.src, repeatPair.dst));
+  // the turn moved on without an answer: the armies stay as the conquest left
+  // them (the popup would hold the next turn until answered)
+  if (fx.moving && s !== STATUS.MOVE) fx.closeCombat();
   // the offered attack goes away with its source (deselected, turn over)
   if (pendingAttack && (snap.attack.src !== pendingAttack.src || !attacking(s) || !myTurn)) {
     pendingAttack = null;
