@@ -489,7 +489,7 @@ export class Attention {
     document.title = `${text} · ${this.baseTitle}`;
     if (this.enabled) {
       try {
-        const n = new Notification(this.baseTitle, { body: text, tag: 'teg-turn', icon: 'assets/pix/teg_icono_64.png' });
+        const n = new Notification(this.baseTitle, { body: text, tag: 'teg-turn', icon: 'icons/icon-192.png' });
         n.onclick = () => { window.focus(); n.close(); };
       } catch { /* some browsers only allow notifications from a service worker */ }
     }
