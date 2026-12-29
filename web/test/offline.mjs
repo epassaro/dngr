@@ -21,7 +21,7 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
 // under a folder, like GitHub Pages
 const serve = () => new Promise((resolve) => {
   const server = createServer((req, res) => {
-    const path = new URL(req.url, 'http://x').pathname.replace(/^\/teg-wasm\//, '') || 'index.html';
+    const path = new URL(req.url, 'http://x').pathname.replace(/^\/dngr\//, '') || 'index.html';
     try {
       const body = readFileSync(join(dir, path));
       res.writeHead(200, { 'content-type': TYPES[extname(path)] ?? 'application/octet-stream', 'cache-control': 'max-age=600' });
@@ -30,7 +30,7 @@ const serve = () => new Promise((resolve) => {
   }).listen(PORT, () => resolve(server));
 });
 const PORT = 5191;
-const BASE = `http://localhost:${PORT}/teg-wasm/`;
+const BASE = `http://localhost:${PORT}/dngr/`;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let failed = 0;
 const check = (name, ok, detail = '') => {
@@ -64,7 +64,7 @@ await new Promise((r) => { server.close(r); });
 offline = true;
 await page.setOfflineMode(true);
 await page.reload({ waitUntil: 'load' });
-check('opens without a connection', /Empanadas/.test(await text('h1')));
+check('opens without a connection', /DNGR/.test(await text('h1')));
 // the browser's own signal, which the emulated cut does not give after a load
 if (await page.evaluate(() => navigator.onLine)) {
   console.log('      (navigator.onLine still true: sending the offline event by hand)');

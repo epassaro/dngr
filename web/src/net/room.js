@@ -6,7 +6,7 @@
 
 import { joinRoom } from 'trystero';
 
-const APP_ID = 'teg-wasm/tenes-empanadas-graciela';
+const APP_ID = 'dngr/dados-y-generales';
 
 /** A random, URL friendly room id. */
 export function newRoomId() {

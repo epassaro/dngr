@@ -1,9 +1,14 @@
-# TEG en el navegador
+<img src="web/public/icons/logo.png" alt="" width="128">
 
-Port de [Tenés Empanadas Graciela](https://github.com/wfx/teg) a WebAssembly,
-para jugar en el navegador con amigos, **punto a punto (P2P)** y sin servidor.
+# DNGR: Dados y Generales
 
-**Jugar: https://epassaro.github.io/teg-wasm/**
+Juego de estrategia por turnos para conquistar el mundo desde el navegador, con
+amigos o contra robots, **punto a punto (P2P)** y sin servidor.
+
+**Jugar: https://epassaro.github.io/dngr/**
+
+Basado en [Tenés Empanadas Graciela](https://github.com/wfx/teg) (TEG), software
+libre, compilado a WebAssembly.
 
 - El juego es el código original de TEG (C++) compilado con Emscripten: servidor,
   cliente y robots.
