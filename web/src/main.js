@@ -1168,6 +1168,8 @@ const CARD_KINDS = {
   16: { icon: '⭐', name: 'comodín' },
 };
 
+const CARD_RULE = $('#card-rule').textContent;
+
 /** Three cards can be exchanged when all equal or all different; jokers match anything. */
 function tradeable(kinds) {
   if (kinds.length !== 3) return false;
@@ -1225,17 +1227,19 @@ function renderCards(s) {
       + ' Clic para elegirla.';
   }
   const picked = mine.filter((c) => selectedCards.has(c.id)).map((c) => c.card.kind);
-  if (claiming(s)) {
-    // after placing: the +2 of the chosen cards, which ends the turn (the
-    // rules give them "at the end of the turn"), without a word
-    $('#exchange').disabled = !claimable(mine);
-    $('#exchange').title = '';
-    return;
-  }
-  $('#exchange').disabled = !placing(s) || !tradeable(picked);
-  $('#exchange').title = !placing(s) ? 'Se canjea al colocar ejércitos, al principio de tu turno.'
-    : picked.length !== 3 ? 'Elegí 3 tarjetas.'
-      : tradeable(picked) ? '' : 'Tienen que ser 3 iguales o 3 distintas.';
+  // The button only shows when the chosen cards can be exchanged. After
+  // placing: the +2 of the chosen cards, which ends the turn (the rules give
+  // them "at the end of the turn"), without a word.
+  const ready = claiming(s) ? claimable(mine) : placing(s) && tradeable(picked);
+  $('#exchange').textContent = claiming(s) ? `🪖 Reclamar +${2 * selectedCards.size}` : '🪙 Canjear';
+  $('#exchange').hidden = !ready;
+  $('#exchange').disabled = !ready;
+  // three chosen and no button: the line below the cards says why
+  const why = ready || picked.length !== 3 ? ''
+    : !tradeable(picked) ? 'Esas no se pueden canjear: tienen que ser 3 iguales o 3 distintas.'
+      : 'Se canjea al colocar ejércitos, al principio de tu turno.';
+  $('#card-rule').textContent = why || CARD_RULE;
+  $('#card-rule').classList.toggle('why', Boolean(why));
 }
 
 // --------------------------------------------------------------- controls --

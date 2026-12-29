@@ -248,6 +248,7 @@ label.inline { display: flex; gap: .4rem; align-items: center; margin: .3rem 0; 
 .tcard.picked { outline: 3px solid var(--accent); outline-offset: 1px; }
 .tcard.used { opacity: .65; }
 .card-rule { margin: 0 0 .5rem; font-size: .8rem; color: var(--muted); }
+.card-rule.why { color: var(--danger); }
 .center { display: flex; justify-content: center; }
 
 .log-panel { flex: 1; display: flex; flex-direction: column; min-height: 220px; }
