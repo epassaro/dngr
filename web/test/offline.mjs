@@ -86,6 +86,8 @@ await sleep(1000);
 await page.click('#start');
 await sleep(4000);
 const armies = await page.$$eval('.army', (els) => els.filter((e) => e.textContent).length);
+const icon = () => page.evaluate(async () => (await (await fetch('icons/icon-192.png')).blob()).size).catch(() => 0);
+check('has the icon without a connection', await icon() > 0);
 check('plays against robots', armies === 50 && /ronda/i.test(await text('#phase')), `${await text('#phase')}; ${armies} countries`);
 if (SHOTS) await page.screenshot({ path: `${SHOTS}/offline-game.png` });
 
@@ -109,13 +111,15 @@ await sleep(4000);
 const after = await board(page);
 check('goes on with the same players and countries', before === after && /ronda/i.test(await text('#phase')), await text('#phase'));
 
-// a new version, while playing
+// a new version, with another icon, while playing
+writeFileSync(join(dir, 'icons/icon-192.png'), 'new icon');
 writeFileSync(join(dir, 'sw.js'), readFileSync(join(dir, 'sw.js'), 'utf8').replace(/VERSION = '[^']*'/, "VERSION = 'new'"));
 server = await serve();
 await page.setOfflineMode(false);
 await page.evaluate(async () => { await (await navigator.serviceWorker.getRegistration()).update(); });
 await sleep(2500);
 check('a new version does not interrupt the game', /ronda/i.test(await text('#phase')) && (await files()).includes(first[0]));
+check('the icon is the new one already', await icon() === 'new icon'.length);
 
 await browser.close();
 server.closeAllConnections();

@@ -33,6 +33,15 @@ self.addEventListener('message', (e) => {
 self.addEventListener('fetch', (e) => {
   const { request } = e;
   if (request.method !== 'GET' || !request.url.startsWith(self.registration.scope)) return;
+  // What Chrome shows to install the app: the published one, or an old version
+  // still in use would offer its own old icon and name
+  if (/\/(manifest\.webmanifest|icons\/(?!logo)[^/]+)$/.test(new URL(request.url).pathname)) {
+    e.respondWith(fetch(request.url, { cache: 'no-cache' })
+      .then((r) => (r.ok ? r : Promise.reject(new Error(String(r.status)))))
+      .catch(() => caches.open(CACHE).then((cache) => cache.match(request.url, { ignoreSearch: true })))
+      .then((r) => r ?? Response.error()));
+    return;
+  }
   const key = request.mode === 'navigate' ? './' : request;
   e.respondWith(caches.open(CACHE)
     .then((cache) => cache.match(key, { ignoreSearch: true }))
